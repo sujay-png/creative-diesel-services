@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { differenceInCalendarDays, parseISO } from "date-fns";
+import { differenceInCalendarDays, differenceInMonths, parseISO } from "date-fns";
 import {
   CheckCircle2,
   FilePlus2,
@@ -38,16 +38,21 @@ function getServiceStatus(nextServiceDate: string, todayStr: string): {
   label: string;
   badgeClass: string;
 } {
-  const daysLeft = differenceInCalendarDays(
-    parseISO(nextServiceDate),
-    parseISO(todayStr)
-  );
+  const target = parseISO(nextServiceDate);
+  const today = parseISO(todayStr);
+  const daysLeft = differenceInCalendarDays(target, today);
 
   if (daysLeft < 0) {
+    const absDays = Math.abs(daysLeft);
+    const absMonths = differenceInMonths(today, target);
+    const overdueText =
+      absMonths >= 1
+        ? `${absMonths} month${absMonths === 1 ? "" : "s"}`
+        : `${absDays} day${absDays === 1 ? "" : "s"}`;
     return {
       status: "overdue",
       daysLeft,
-      label: `Overdue (${Math.abs(daysLeft)}d)`,
+      label: `Overdue (${overdueText})`,
       badgeClass:
         "bg-red-600/15 text-red-700 dark:text-red-400 border-red-600/30",
     };
@@ -56,7 +61,10 @@ function getServiceStatus(nextServiceDate: string, todayStr: string): {
     return {
       status: "due_2",
       daysLeft,
-      label: daysLeft === 0 ? "Due Today" : `Due in ${daysLeft}d`,
+      label:
+        daysLeft === 0
+          ? "Due Today"
+          : `Due in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`,
       badgeClass:
         "bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30",
     };
@@ -65,15 +73,19 @@ function getServiceStatus(nextServiceDate: string, todayStr: string): {
     return {
       status: "due_15",
       daysLeft,
-      label: `Due in ${daysLeft}d`,
+      label: `Due in ${daysLeft} days`,
       badgeClass:
         "bg-yellow-500/15 text-yellow-700 dark:text-yellow-400 border-yellow-500/30",
     };
   }
+  const monthsLeft = differenceInMonths(target, today);
   return {
     status: "upcoming",
     daysLeft,
-    label: `In ${daysLeft}d`,
+    label:
+      monthsLeft >= 1
+        ? `In ${monthsLeft} month${monthsLeft === 1 ? "" : "s"}`
+        : `In ${daysLeft} days`,
     badgeClass: "bg-muted text-muted-foreground border-border",
   };
 }
