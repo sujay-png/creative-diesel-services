@@ -1,4 +1,13 @@
-import sharp from "sharp";
+import type SharpType from "sharp";
+
+/**
+ * sharp is a native module. Load it only when a signature is processed, so a
+ * missing/broken native binary can never take down other pages or actions.
+ */
+async function loadSharp(): Promise<typeof SharpType> {
+  const mod = await import("sharp");
+  return (mod.default ?? mod) as typeof SharpType;
+}
 
 export interface CleanedSignature {
   png: Buffer;
@@ -23,6 +32,7 @@ const MAX_SIDE = 1600; // plenty for a ~90×36pt slot on the PDF
  * Uploads that are already transparent are only cropped.
  */
 export async function cleanSignatureImage(input: Buffer): Promise<CleanedSignature> {
+  const sharp = await loadSharp();
   const base = sharp(input)
     .rotate() // respect phone EXIF orientation
     .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: "inside", withoutEnlargement: true });
