@@ -3,13 +3,15 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // sharp is external by default; @react-pdf needs to stay unbundled too.
   serverExternalPackages: ["@react-pdf/renderer"],
-  // sharp loads its native engine by platform name at runtime, which file
-  // tracing can miss. Ship the Linux build with every server function so
-  // signature cleanup works on Vercel (no-op on Windows/macOS builds).
+  // Files loaded by runtime-built paths, which Vercel's file tracing misses:
+  // - sharp's Linux native engine (signature cleanup; no-op on Windows/macOS)
+  // - pdfkit's standard fonts (Helvetica etc.), required by name when
+  //   @react-pdf renders a quotation PDF (Print, preview and Send)
   outputFileTracingIncludes: {
     "/**": [
       "./node_modules/@img/sharp-linux-x64/**/*",
       "./node_modules/@img/sharp-libvips-linux-x64/**/*",
+      "./node_modules/pdfkit/js/standard-fonts/**/*",
     ],
   },
   experimental: {
