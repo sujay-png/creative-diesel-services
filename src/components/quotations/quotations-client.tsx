@@ -229,14 +229,10 @@ export function QuotationsClient({
                             </Link>
                           </Button>
                           <Button variant="ghost" size="icon" asChild>
-                            <a
-                              href={`/api/quotations/${q.id}/pdf`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Print / PDF"
-                            >
+                            {/* Opens the quotation and its print dialog */}
+                            <Link href={`/quotations/${q.id}?print=1`} title="Print">
                               <Printer className="h-4 w-4" />
-                            </a>
+                            </Link>
                           </Button>
                           <Button variant="ghost" size="icon" asChild>
                             <Link

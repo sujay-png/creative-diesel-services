@@ -8,7 +8,7 @@ export default async function QuotationDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ send?: string }>;
+  searchParams: Promise<{ send?: string; print?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -32,6 +32,7 @@ export default async function QuotationDetailPage({
       quotation={qtnRes.data as Quotation}
       sends={(sendsRes.data ?? []) as QuotationSend[]}
       openSendInitially={sp.send === "1"}
+      printInitially={sp.print === "1"}
     />
   );
 }

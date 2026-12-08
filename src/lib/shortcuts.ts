@@ -41,7 +41,7 @@ export const SHORTCUTS: { group: string; items: { keys: string; label: string }[
   {
     group: "Quotation details",
     items: [
-      { keys: "Ctrl+P", label: "Print (opens the PDF)" },
+      { keys: "Ctrl+P", label: "Print the quotation" },
       { keys: "Ctrl+Shift+S", label: "Send quotation" },
       { keys: "Ctrl+Shift+E", label: "Edit quotation" },
     ],

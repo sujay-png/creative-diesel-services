@@ -25,12 +25,15 @@ interface QuotationDetailClientProps {
   quotation: Quotation;
   sends: QuotationSend[];
   openSendInitially?: boolean;
+  /** Open the print dialog as soon as the PDF has loaded (list page's Print icon). */
+  printInitially?: boolean;
 }
 
 export function QuotationDetailClient({
   quotation,
   sends,
   openSendInitially = false,
+  printInitially = false,
 }: QuotationDetailClientProps) {
   const router = useRouter();
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -55,6 +58,42 @@ export function QuotationDetailClient({
 
   const pdfUrl = `/api/quotations/${quotation.id}/pdf`;
 
+  // Print the PDF shown in the preview (same origin, so its viewer's print
+  // dialog can be opened directly). Waits for the PDF if it is still loading;
+  // falls back to opening the PDF in a new tab if the browser blocks it.
+  const iframeRef = React.useRef<HTMLIFrameElement>(null);
+  const pdfLoaded = React.useRef(false);
+  const printPending = React.useRef(printInitially);
+
+  const printNow = React.useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    try {
+      if (!win) throw new Error("no preview");
+      win.focus();
+      win.print();
+    } catch {
+      window.open(pdfUrl, "_blank", "noopener");
+    }
+  }, [pdfUrl]);
+
+  const printPdf = React.useCallback(() => {
+    if (pdfLoaded.current) {
+      printNow();
+    } else {
+      printPending.current = true;
+      toast.info("Preparing PDF for printing...");
+    }
+  }, [printNow]);
+
+  const handlePdfLoad = () => {
+    pdfLoaded.current = true;
+    if (printPending.current) {
+      printPending.current = false;
+      // Give the PDF viewer a moment to render before opening the dialog.
+      setTimeout(printNow, 400);
+    }
+  };
+
   // Ctrl+P print our PDF (not the dashboard page), Ctrl+Shift+S send, Ctrl+Shift+E edit.
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,7 +101,7 @@ export function QuotationDetailClient({
       const key = e.key.toLowerCase();
       if (key === "p" && !e.shiftKey) {
         e.preventDefault();
-        window.open(pdfUrl, "_blank", "noopener");
+        printPdf();
       } else if (key === "s" && e.shiftKey) {
         e.preventDefault();
         setSendOpen(true);
@@ -73,7 +112,7 @@ export function QuotationDetailClient({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pdfUrl, quotation.id, router]);
+  }, [printPdf, quotation.id, router]);
 
   return (
     <div className="space-y-4">
@@ -113,12 +152,10 @@ export function QuotationDetailClient({
             Send Quotation
             <Kbd className="ml-2">Ctrl+Shift+S</Kbd>
           </Button>
-          <Button variant="outline" asChild>
-            <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
-              <Printer className="mr-1.5 h-4 w-4" />
-              Print
-              <Kbd className="ml-2">Ctrl+P</Kbd>
-            </a>
+          <Button variant="outline" onClick={printPdf}>
+            <Printer className="mr-1.5 h-4 w-4" />
+            Print
+            <Kbd className="ml-2">Ctrl+P</Kbd>
           </Button>
           <Button variant="outline" asChild>
             <Link href={`/quotations/${quotation.id}/edit`}>
@@ -137,6 +174,8 @@ export function QuotationDetailClient({
       <Card>
         <CardContent className="p-0 overflow-hidden rounded-lg">
           <iframe
+            ref={iframeRef}
+            onLoad={handlePdfLoad}
             src={pdfUrl}
             title={`Quotation ${quotation.qtn_no}`}
             className="h-[72vh] w-full border-0 bg-white"
