@@ -45,6 +45,26 @@ export async function getQuotationPdfSignedUrl(
   }
 }
 
+/**
+ * Image format from the file's first bytes. The PDF renderer only supports
+ * PNG and JPEG and trusts the data-URI type, so never go by file name.
+ */
+export function detectImageType(bytes: Uint8Array): "png" | "jpeg" | null {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "png";
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "jpeg";
+  }
+  return null;
+}
+
 export async function getSignatureDataUri(
   signaturePath?: string | null
 ): Promise<string | null> {
@@ -55,10 +75,13 @@ export async function getSignatureDataUri(
       .from("branding")
       .download(signaturePath);
     if (error || !data) return null;
-    const arrayBuffer = await data.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString("base64");
-    const ext = signaturePath.toLowerCase().endsWith(".jpg") ? "jpeg" : "png";
-    return `data:image/${ext};base64,${base64}`;
+    const bytes = Buffer.from(await data.arrayBuffer());
+    const type = detectImageType(bytes);
+    if (!type) {
+      console.error(`Signature ${signaturePath} is not a PNG or JPEG; skipping.`);
+      return null;
+    }
+    return `data:image/${type};base64,${bytes.toString("base64")}`;
   } catch {
     return null;
   }

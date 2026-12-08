@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SendQuotationDialog } from "@/components/quotations/send-quotation-dialog";
+import { Kbd } from "@/components/ui/kbd";
 import { deleteQuotation } from "@/actions/quotations";
 import { formatDateDisplay, formatINR } from "@/lib/format";
 import type { Quotation, QuotationSend } from "@/lib/types";
@@ -54,6 +55,26 @@ export function QuotationDetailClient({
 
   const pdfUrl = `/api/quotations/${quotation.id}/pdf`;
 
+  // Ctrl+P print our PDF (not the dashboard page), Ctrl+Shift+S send, Ctrl+Shift+E edit.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "p" && !e.shiftKey) {
+        e.preventDefault();
+        window.open(pdfUrl, "_blank", "noopener");
+      } else if (key === "s" && e.shiftKey) {
+        e.preventDefault();
+        setSendOpen(true);
+      } else if (key === "e" && e.shiftKey) {
+        e.preventDefault();
+        router.push(`/quotations/${quotation.id}/edit`);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pdfUrl, quotation.id, router]);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -90,11 +111,13 @@ export function QuotationDetailClient({
           <Button onClick={() => setSendOpen(true)}>
             <Send className="mr-1.5 h-4 w-4" />
             Send Quotation
+            <Kbd className="ml-2">Ctrl+Shift+S</Kbd>
           </Button>
           <Button variant="outline" asChild>
             <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
               <Printer className="mr-1.5 h-4 w-4" />
               Print
+              <Kbd className="ml-2">Ctrl+P</Kbd>
             </a>
           </Button>
           <Button variant="outline" asChild>

@@ -43,11 +43,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Kbd } from "@/components/ui/kbd";
+import { focusSelector } from "@/lib/shortcuts";
 import { computeQuotationTotals, inferTaxMode, type TaxMode } from "@/lib/gst";
 import { amountInWords } from "@/lib/amount-in-words";
 import { formatINR, formatNumberIN } from "@/lib/format";
 import { todayIST } from "@/lib/fy";
 import {
+  getCustomerByEngineNo,
+  getProductByMaterialNo,
   saveQuotation,
   searchCustomersForQuotation,
   searchProductsForQuotation,
@@ -168,10 +172,10 @@ export function QuotationForm({
     existingQuotation?.customer_snapshot.email ?? prefillCustomer?.email ?? ""
   );
 
-  const [serviceDateFrom] = React.useState(
+  const [serviceDateFrom, setServiceDateFrom] = React.useState(
     existingQuotation?.service_date_from ?? ""
   );
-  const [serviceDateTo] = React.useState(
+  const [serviceDateTo, setServiceDateTo] = React.useState(
     existingQuotation?.service_date_to ?? ""
   );
   const [placeOfSupply, setPlaceOfSupply] = React.useState(
@@ -232,6 +236,24 @@ export function QuotationForm({
   const [saving, setSaving] = React.useState(false);
   const [confirmEditOpen, setConfirmEditOpen] = React.useState(false);
 
+  // Keyboard flow
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const engineInputRef = React.useRef<HTMLInputElement>(null);
+  /** CSS selector to focus after the next render (e.g. a row that was just added). */
+  const [pendingFocus, setPendingFocus] = React.useState<string | null>(null);
+  /** Engine no. whose customer is currently filled in, so blur doesn't refetch. */
+  const lastEngineLookup = React.useRef<string>(
+    (existingQuotation?.customer_snapshot.engine_serial_no ??
+      prefillCustomer?.engine_serial_no ??
+      "").toUpperCase()
+  );
+
+  React.useEffect(() => {
+    if (!pendingFocus) return;
+    focusSelector(pendingFocus);
+    setPendingFocus(null);
+  }, [pendingFocus, items]);
+
   React.useEffect(() => {
     const t = setTimeout(() => {
       searchCustomersForQuotation(custQuery).then(setCustResults);
@@ -268,6 +290,7 @@ export function QuotationForm({
   );
 
   const selectCustomer = (c: Customer) => {
+    lastEngineLookup.current = c.engine_serial_no.toUpperCase();
     setCustomerId(c.id);
     setEngineSerialNo(c.engine_serial_no);
     setEngineModel(c.engine_model ?? "");
@@ -301,6 +324,85 @@ export function QuotationForm({
       )
     );
     setActiveProductRow(null);
+  };
+
+  const materialSel = (key: string) => `[data-material-key="${key}"]`;
+  const qtySel = (key: string) => `[data-qty-key="${key}"]`;
+
+  /** Append an empty line item and put the cursor in its Material No. */
+  const addRowAndFocus = () => {
+    const row = makeEmptyItem();
+    setItems((prev) => [...prev, row]);
+    setPendingFocus(materialSel(row.key));
+  };
+
+  /**
+   * Type-to-fill: exact engine serial lookup. `announce` shows a toast when
+   * nothing matches (Enter), but stays quiet on blur.
+   */
+  const lookupEngine = async (announce: boolean): Promise<boolean> => {
+    const value = engineSerialNo.trim();
+    if (!value) return false;
+    if (value.toUpperCase() === lastEngineLookup.current) return true;
+    const c = await getCustomerByEngineNo(value);
+    if (c) {
+      lastEngineLookup.current = c.engine_serial_no.toUpperCase();
+      selectCustomer(c);
+      toast.success(`Filled details for ${c.name}`);
+      return true;
+    }
+    if (announce) {
+      toast.info(`No customer with engine no. ${value}. Fill details manually or use Lookup.`);
+    }
+    return false;
+  };
+
+  /** Type-to-fill: exact material no. lookup; falls back to the search popover. */
+  const lookupMaterial = async (rowKey: string, value: string): Promise<boolean> => {
+    const q = value.trim();
+    if (!q) return false;
+    const p = await getProductByMaterialNo(q);
+    if (p) {
+      selectProductForRow(rowKey, p);
+      return true;
+    }
+    setProdQuery(q);
+    setActiveProductRow(rowKey);
+    return false;
+  };
+
+  // Form-level shortcuts: Ctrl+E engine no., Ctrl+I add item, Ctrl+Enter / Ctrl+S save.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod || e.altKey || e.shiftKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "e") {
+        e.preventDefault();
+        engineInputRef.current?.focus();
+        engineInputRef.current?.select();
+      } else if (key === "i") {
+        e.preventDefault();
+        addRowAndFocus();
+      } else if (key === "enter" || key === "s") {
+        e.preventDefault();
+        if (!saving) formRef.current?.requestSubmit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  /** Stop Enter in a plain input from submitting the whole quotation by accident. */
+  const blockImplicitSubmit = (e: React.KeyboardEvent<HTMLFormElement>) => {
+    if (
+      e.key === "Enter" &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      e.target instanceof HTMLInputElement
+    ) {
+      e.preventDefault();
+    }
   };
 
   const updateRow = (key: string, patch: Partial<DraftItem>) => {
@@ -410,7 +512,12 @@ export function QuotationForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      onKeyDown={blockImplicitSubmit}
+      className="space-y-6"
+    >
       {/* Letterhead preview */}
       <Card>
         <CardContent className="pt-6 text-center space-y-1">
@@ -521,12 +628,25 @@ export function QuotationForm({
             </div>
 
             <div className="space-y-1">
-              <Label>Engine Serial No. *</Label>
+              <Label className="flex items-center justify-between">
+                <span>Engine Serial No. *</span>
+                <Kbd>Ctrl+E</Kbd>
+              </Label>
               <div className="flex gap-2">
                 <Input
-                  placeholder="N4H23M14845"
+                  ref={engineInputRef}
+                  placeholder="Type engine no. and press Enter"
                   value={engineSerialNo}
                   onChange={(e) => setEngineSerialNo(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                    e.preventDefault();
+                    void lookupEngine(true).then((found) => {
+                      if (found && items[0]) setPendingFocus(materialSel(items[0].key));
+                    });
+                  }}
+                  onBlur={() => void lookupEngine(false)}
+                  className="font-mono"
                   required
                 />
                 <Popover open={custOpen} onOpenChange={setCustOpen}>
@@ -624,6 +744,26 @@ export function QuotationForm({
                   value={qtnDate}
                   onChange={(e) => setQtnDate(e.target.value)}
                   required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label>Service Date From</Label>
+                <Input
+                  type="date"
+                  value={serviceDateFrom}
+                  onChange={(e) => setServiceDateFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Service Date To</Label>
+                <Input
+                  type="date"
+                  value={serviceDateTo}
+                  min={serviceDateFrom || undefined}
+                  onChange={(e) => setServiceDateTo(e.target.value)}
                 />
               </div>
             </div>
@@ -753,9 +893,10 @@ export function QuotationForm({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setItems((prev) => [...prev, makeEmptyItem()])}
+            onClick={addRowAndFocus}
           >
             <Plus className="mr-1.5 h-4 w-4" /> Add Item
+            <Kbd className="ml-2">Ctrl+I</Kbd>
           </Button>
         </CardHeader>
         <CardContent className="p-0">
@@ -792,13 +933,36 @@ export function QuotationForm({
                       <TableCell>
                         <div className="flex items-center gap-1">
                           <Input
+                            data-material-key={item.key}
                             value={item.material_no}
-                            placeholder="Optional"
+                            placeholder="Type + Enter"
                             onChange={(e) =>
+                              // Editing the code unlinks the product until it is looked up again.
                               updateRow(item.key, {
                                 material_no: e.target.value,
+                                product_id: null,
                               })
                             }
+                            onKeyDown={(e) => {
+                              if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                              e.preventDefault();
+                              const value = e.currentTarget.value;
+                              if (!value.trim()) {
+                                setPendingFocus(`[data-description-key="${item.key}"]`);
+                                return;
+                              }
+                              void lookupMaterial(item.key, value).then((found) => {
+                                if (found) setPendingFocus(qtySel(item.key));
+                              });
+                            }}
+                            onBlur={(e) => {
+                              // Quietly fill an unlinked row whose code matches a product.
+                              const value = e.currentTarget.value.trim();
+                              if (!value || item.product_id || activeProductRow === item.key) return;
+                              void getProductByMaterialNo(value).then((p) => {
+                                if (p) selectProductForRow(item.key, p);
+                              });
+                            }}
                             className="h-8 font-mono text-xs"
                           />
                           <Popover
@@ -855,6 +1019,7 @@ export function QuotationForm({
                       </TableCell>
                       <TableCell>
                         <Input
+                          data-description-key={item.key}
                           value={item.description}
                           required
                           placeholder="Item or service description"
@@ -875,10 +1040,18 @@ export function QuotationForm({
                       </TableCell>
                       <TableCell>
                         <Input
+                          data-qty-key={item.key}
                           type="number"
                           step="0.01"
                           min="0.01"
                           value={item.qty}
+                          onKeyDown={(e) => {
+                            if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                            e.preventDefault();
+                            const next = items[idx + 1];
+                            if (next) setPendingFocus(materialSel(next.key));
+                            else addRowAndFocus();
+                          }}
                           onChange={(e) =>
                             updateRow(item.key, {
                               qty: Number(e.target.value) || 0,
@@ -1163,6 +1336,7 @@ export function QuotationForm({
             : isEdit
             ? "Save Changes"
             : "Save Quotation"}
+          {!saving && <Kbd className="ml-2">Ctrl+↵</Kbd>}
         </Button>
       </div>
 

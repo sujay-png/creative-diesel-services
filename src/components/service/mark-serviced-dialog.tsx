@@ -91,7 +91,7 @@ export function MarkServicedDialog({
       open={Boolean(customer)}
       onOpenChange={(open) => !open && onOpenChange(false)}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Mark as Serviced</DialogTitle>
         </DialogHeader>

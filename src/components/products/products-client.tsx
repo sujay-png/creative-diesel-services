@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -66,6 +67,17 @@ export function ProductsClient({
     null
   );
   const [deleting, setDeleting] = React.useState(false);
+
+  // F4 (global shortcut) lands here with ?new=1: open the Add form, then drop the flag.
+  React.useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    setEditingProduct(null);
+    setFormOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("new");
+    const qs = params.toString();
+    router.replace(qs ? `/products?${qs}` : "/products");
+  }, [searchParams, router]);
 
   React.useEffect(() => {
     setSearchInput(query);
@@ -128,6 +140,7 @@ export function ProductsClient({
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search material no or description..."
+              data-page-search
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-8"
@@ -162,6 +175,7 @@ export function ProductsClient({
           >
             <Plus className="mr-2 h-4 w-4" />
             Add Product
+            <Kbd className="ml-2">F4</Kbd>
           </Button>
         </div>
       </div>

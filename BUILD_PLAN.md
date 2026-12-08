@@ -391,6 +391,28 @@ Confirm dialog with checkboxes WhatsApp ☑ / Email ☑, showing customer number
 ### 8.7 Settings dialog (gear icon)
 Edit `company_settings`: letterhead fields (rarely), MAGIEC code, default bank details, default terms, signatory phone, signature upload (PNG, transparent bg preferred, preview), reminder WhatsApp numbers, "also remind customer" toggle, manage service types. Saving needs confirm.
 
+### 8.8 Keyboard shortcuts (implemented)
+Source of truth: `src/lib/shortcuts.ts` (`SHORTCUTS` list, also rendered by the `?` help dialog). Global ones live in `src/components/global-shortcuts.tsx` (mounted in `dashboard-shell.tsx`); page ones in the quotation form and detail client. Buttons show hints with `<Kbd>` (`src/components/ui/kbd.tsx`, hidden on mobile).
+
+| Where | Keys | Action |
+|---|---|---|
+| Anywhere | F2 | New quotation |
+| Anywhere | F3 | Add customer (`/customers?new=1` opens the form) |
+| Anywhere | F4 | Add product (`/products?new=1`) |
+| Anywhere | Alt+1…4 | Customers / Service / Quotations / Products |
+| Anywhere (not typing) | `/` | Focus the page search (`data-page-search` attribute) |
+| Anywhere (not typing) | `?` | Shortcut help dialog |
+| Quotation form | Ctrl+E | Focus Engine Serial No. |
+| Quotation form | Enter in Engine No. | Exact lookup → fill customer → jump to first Material No. (blur also fills, silently) |
+| Quotation form | Ctrl+I | Add line item, focus its Material No. |
+| Quotation form | Enter in Material No. | Exact lookup → fill row → jump to Qty; no match opens the search popover |
+| Quotation form | Enter in Qty | Next row's Material No. (adds a row if last) |
+| Quotation form | Ctrl+Enter / Ctrl+S | Save (plain Enter never submits the form) |
+| Quotation details | Ctrl+P | Open PDF to print |
+| Quotation details | Ctrl+Shift+S / Ctrl+Shift+E | Send / Edit |
+
+Avoid browser-reserved combos (Ctrl+T/W/N/Tab, Ctrl+1–9) when adding more.
+
 ---
 
 ## 9. Project structure

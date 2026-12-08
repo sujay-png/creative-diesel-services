@@ -1,3 +1,4 @@
+import { cleanSearch } from "@/lib/search";
 import { createClient } from "@/lib/supabase/server";
 import { ProductsClient } from "@/components/products/products-client";
 import type { Product } from "@/lib/types";
@@ -11,6 +12,7 @@ export default async function ProductsPage({
 }) {
   const sp = await searchParams;
   const query = (sp.q ?? "").trim();
+  const safe = cleanSearch(query);
   const page = Math.max(1, Number(sp.page ?? "1") || 1);
   const activeFilter = sp.active ?? "all";
 
@@ -20,9 +22,9 @@ export default async function ProductsPage({
     .select("*", { count: "exact" })
     .order("material_no", { ascending: true });
 
-  if (query) {
+  if (safe) {
     dbQuery = dbQuery.or(
-      `material_no.ilike.%${query}%,description.ilike.%${query}%`
+      `material_no.ilike.%${safe}%,description.ilike.%${safe}%`
     );
   }
   if (activeFilter === "true") {

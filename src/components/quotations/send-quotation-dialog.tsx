@@ -84,7 +84,7 @@ export function SendQuotationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Send Quotation {quotation.qtn_no}</DialogTitle>
           <DialogDescription>

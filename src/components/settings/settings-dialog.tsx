@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Settings, Plus, Trash2, Upload } from "lucide-react";
+import { Settings, Plus, Trash2, Upload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -13,8 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -34,6 +36,8 @@ export function SettingsDialog() {
 
   const [settings, setSettings] = React.useState<CompanySettings | null>(null);
   const [serviceTypes, setServiceTypes] = React.useState<ServiceType[]>([]);
+  const [cleanUpSignature, setCleanUpSignature] = React.useState(true);
+  const [uploadingSignature, setUploadingSignature] = React.useState(false);
   const [signatureDataUri, setSignatureDataUri] = React.useState<string | null>(
     null
   );
@@ -63,18 +67,30 @@ export function SettingsDialog() {
   const handleSignatureUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file || !settings) return;
     const fd = new FormData();
     fd.append("file", file);
-    const res = await uploadSignatureImage(fd);
-    if (!res.ok || !res.data) {
-      toast.error(!res.ok ? res.error : "Upload failed");
-      return;
+    fd.append("cleanUp", String(cleanUpSignature));
+    setUploadingSignature(true);
+    try {
+      const res = await uploadSignatureImage(fd);
+      if (!res.ok || !res.data) {
+        toast.error(!res.ok ? res.error : "Upload failed");
+        return;
+      }
+      setSettings({ ...settings, signature_path: res.data.path });
+      setSignatureDataUri(res.data.dataUri);
+      toast.success(
+        res.data.cleaned
+          ? "Signature uploaded: background removed and cropped"
+          : "Signature uploaded"
+      );
+    } finally {
+      setUploadingSignature(false);
+      input.value = ""; // allow re-uploading the same file
     }
-    setSettings({ ...settings, signature_path: res.data.path });
-    setSignatureDataUri(res.data.dataUri);
-    toast.success("Signature uploaded");
   };
 
   const handleSaveSettings = async () => {
@@ -134,11 +150,13 @@ export function SettingsDialog() {
             <Settings className="h-4 w-4" />
           </Button>
         </DialogTrigger>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        {/* Fixed header + footer, scrolling body. `sm:` prefix needed: DialogContent defaults to sm:max-w-sm. */}
+        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="border-b px-4 py-3 pr-12 sm:px-6">
             <DialogTitle>Company Settings</DialogTitle>
           </DialogHeader>
 
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
           {loading || !settings ? (
             <div className="space-y-3 py-4">
               <Skeleton className="h-10 w-full" />
@@ -146,11 +164,12 @@ export function SettingsDialog() {
             </div>
           ) : (
             <Tabs defaultValue="company" className="w-full">
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="company">Company</TabsTrigger>
-                <TabsTrigger value="bank">Bank &amp; Terms</TabsTrigger>
-                <TabsTrigger value="branding">Signatory</TabsTrigger>
-                <TabsTrigger value="reminders">Reminders</TabsTrigger>
+              {/* 2×2 on phones, one row from sm up */}
+              <TabsList className="grid w-full grid-cols-2 gap-1 group-data-horizontal/tabs:h-auto sm:grid-cols-4">
+                <TabsTrigger value="company" className="h-8">Company</TabsTrigger>
+                <TabsTrigger value="bank" className="h-8">Bank &amp; Terms</TabsTrigger>
+                <TabsTrigger value="branding" className="h-8">Signatory</TabsTrigger>
+                <TabsTrigger value="reminders" className="h-8">Reminders</TabsTrigger>
               </TabsList>
 
               <TabsContent value="company" className="space-y-3 pt-3 text-sm">
@@ -328,8 +347,11 @@ export function SettingsDialog() {
                     </Button>
                   </div>
                   {settings.terms.map((t, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5">
-                      <Input
+                    <div key={idx} className="flex items-start gap-1.5">
+                      {/* Textarea grows with the text so long terms are fully visible */}
+                      <Textarea
+                        rows={1}
+                        className="min-h-9 resize-none py-1.5"
                         value={t}
                         onChange={(e) =>
                           setSettings({
@@ -375,20 +397,41 @@ export function SettingsDialog() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Signature Image (PNG with transparent background)</Label>
-                  <div className="flex items-center gap-3">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent">
-                      <Upload className="h-4 w-4" />
-                      Upload Signature
+                  <Label>Signature Image</Label>
+                  <p className="text-xs text-muted-foreground">
+                    A phone photo of the signature on white paper works. It is cleaned up automatically.
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      id="clean-signature"
+                      checked={cleanUpSignature}
+                      onCheckedChange={(v) => setCleanUpSignature(v === true)}
+                    />
+                    <Label htmlFor="clean-signature" className="text-xs font-normal">
+                      Remove background &amp; crop (turn off for an already-clean PNG)
+                    </Label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label
+                      className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium hover:bg-accent ${uploadingSignature ? "pointer-events-none opacity-60" : "cursor-pointer"}`}
+                    >
+                      {uploadingSignature ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Upload className="h-4 w-4" />
+                      )}
+                      {uploadingSignature ? "Processing..." : "Upload Signature"}
                       <input
                         type="file"
-                        accept="image/png,image/jpeg"
+                        accept="image/png,image/jpeg,image/webp"
                         className="hidden"
+                        disabled={uploadingSignature}
                         onChange={handleSignatureUpload}
                       />
                     </label>
                     {signatureDataUri ? (
-                      <div className="rounded-md border bg-white p-2">
+                      // Checkerboard shows which parts are transparent
+                      <div className="rounded-md border bg-white bg-[repeating-conic-gradient(#e5e7eb_0_25%,#fff_0_50%)] bg-[length:12px_12px] p-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={signatureDataUri}
@@ -485,8 +528,9 @@ export function SettingsDialog() {
               </TabsContent>
             </Tabs>
           )}
+          </div>
 
-          <DialogFooter>
+          <DialogFooter className="m-0 px-4 py-3 sm:px-6">
             <Button
               type="button"
               variant="outline"

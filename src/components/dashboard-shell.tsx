@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import { GlobalShortcuts } from "@/components/global-shortcuts";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -249,6 +250,7 @@ export function DashboardShell({
 
           <main className="flex-1 p-4 md:p-6 min-w-0">{children}</main>
         </div>
+        <GlobalShortcuts />
       </div>
     </TooltipProvider>
   );

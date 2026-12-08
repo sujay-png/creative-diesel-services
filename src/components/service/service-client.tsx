@@ -179,6 +179,7 @@ export function ServiceClient({
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search customer, engine no, or site..."
+            data-page-search
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-8"

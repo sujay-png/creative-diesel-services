@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getSignatureDataUri } from "@/lib/storage";
+import { detectImageType, getSignatureDataUri } from "@/lib/storage";
+import { cleanSignatureImage, SignatureCleanupError } from "@/lib/signature-image";
 import { normalizeIndianPhone } from "@/lib/phone";
 import type { ActionResult, CompanySettings, ServiceType } from "@/lib/types";
 
@@ -82,30 +83,68 @@ export async function updateCompanySettings(
 
 export async function uploadSignatureImage(
   formData: FormData
-): Promise<ActionResult<{ path: string; dataUri: string | null }>> {
+): Promise<
+  ActionResult<{ path: string; dataUri: string | null; cleaned: boolean }>
+> {
   const file = formData.get("file") as File | null;
   if (!file) {
     return { ok: false, error: "No file selected" };
   }
-  if (!file.type.startsWith("image/")) {
-    return { ok: false, error: "Please upload a PNG or JPG image" };
+  // Phone photos are big; the cleaned PNG that gets stored is small.
+  if (file.size > 10 * 1024 * 1024) {
+    return { ok: false, error: "Signature image must be under 10 MB" };
+  }
+  const cleanUp = formData.get("cleanUp") !== "false";
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  let bytes: Buffer;
+  let type: "png" | "jpeg";
+  let cleaned = false;
+
+  if (cleanUp) {
+    // Remove paper background, recolour ink, crop: always yields a transparent PNG.
+    try {
+      const result = await cleanSignatureImage(buffer);
+      bytes = result.png;
+      type = "png";
+      cleaned = result.removedBackground;
+    } catch (err) {
+      if (err instanceof SignatureCleanupError) {
+        return { ok: false, error: err.message };
+      }
+      console.error("Signature cleanup failed:", err);
+      return { ok: false, error: "Couldn't read this image. Please upload a PNG or JPG photo." };
+    }
+  } else {
+    // Stored as-is. Go by the actual bytes, not the file name: the PDF renderer
+    // only reads PNG/JPEG and fails silently on anything else (e.g. WebP, HEIC).
+    const detected = detectImageType(buffer);
+    if (!detected) {
+      return { ok: false, error: "Please upload a PNG or JPG image (WebP/HEIC are not supported in PDFs)" };
+    }
+    bytes = buffer;
+    type = detected;
   }
 
-  const ext = file.name.toLowerCase().endsWith(".jpg") ? "jpg" : "png";
+  const ext = type === "png" ? "png" : "jpg";
   const path = `signature.${ext}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
 
   const admin = createAdminClient();
   const { error: uploadErr } = await admin.storage
     .from("branding")
-    .upload(path, buffer, {
-      contentType: file.type,
+    .upload(path, bytes, {
+      contentType: `image/${type}`,
       upsert: true,
     });
 
   if (uploadErr) {
     return { ok: false, error: uploadErr.message };
   }
+
+  // Remove the old signature saved under the other extension, if any.
+  await admin.storage
+    .from("branding")
+    .remove([ext === "png" ? "signature.jpg" : "signature.png"]);
 
   const supabase = await createClient();
   await supabase
@@ -114,5 +153,5 @@ export async function uploadSignatureImage(
     .eq("id", 1);
 
   const dataUri = await getSignatureDataUri(path);
-  return { ok: true, data: { path, dataUri } };
+  return { ok: true, data: { path, dataUri, cleaned } };
 }

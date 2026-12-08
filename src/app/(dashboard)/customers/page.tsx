@@ -1,3 +1,4 @@
+import { cleanSearch } from "@/lib/search";
 import { createClient } from "@/lib/supabase/server";
 import { CustomersClient } from "@/components/customers/customers-client";
 import type { Customer } from "@/lib/types";
@@ -9,6 +10,7 @@ export default async function CustomersPage({
 }) {
   const sp = await searchParams;
   const query = (sp.q ?? "").trim();
+  const safe = cleanSearch(query);
   const typeFilter = sp.type ?? "all";
 
   const supabase = await createClient();
@@ -17,9 +19,9 @@ export default async function CustomersPage({
     .select("*")
     .order("name", { ascending: true });
 
-  if (query) {
+  if (safe) {
     dbQuery = dbQuery.or(
-      `name.ilike.%${query}%,engine_serial_no.ilike.%${query}%,contact_number.ilike.%${query}%`
+      `name.ilike.%${safe}%,engine_serial_no.ilike.%${safe}%,contact_number.ilike.%${safe}%`
     );
   }
   if (typeFilter === "individual" || typeFilter === "company") {

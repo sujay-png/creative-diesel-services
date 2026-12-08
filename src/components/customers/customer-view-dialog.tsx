@@ -65,7 +65,7 @@ export function CustomerViewDialog({
       open={Boolean(customerId)}
       onOpenChange={(open) => !open && onOpenChange(false)}
     >
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {loading ? "Loading..." : customer?.name ?? "Customer"}

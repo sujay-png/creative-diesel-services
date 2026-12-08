@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -98,6 +99,7 @@ export function QuotationsClient({
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search QTN no, customer, engine..."
+              data-page-search
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-8"
@@ -138,6 +140,7 @@ export function QuotationsClient({
           <Link href="/quotations/new">
             <Plus className="mr-2 h-4 w-4" />
             New Quotation
+            <Kbd className="ml-2">F2</Kbd>
           </Link>
         </Button>
       </div>

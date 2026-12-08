@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Search, Eye, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,6 +60,17 @@ export function CustomersClient({
     setSearchInput(query);
   }, [query]);
 
+  // F3 (global shortcut) lands here with ?new=1: open the Add form, then drop the flag.
+  React.useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    setEditingCustomer(null);
+    setFormOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("new");
+    const qs = params.toString();
+    router.replace(qs ? `/customers?${qs}` : "/customers");
+  }, [searchParams, router]);
+
   const updateParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
     for (const [k, v] of Object.entries(updates)) {
@@ -102,6 +114,7 @@ export function CustomersClient({
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search name, engine serial no, or contact..."
+              data-page-search
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-8"
@@ -135,6 +148,7 @@ export function CustomersClient({
         >
           <Plus className="mr-2 h-4 w-4" />
           Add Customer
+          <Kbd className="ml-2">F3</Kbd>
         </Button>
       </div>
 
