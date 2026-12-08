@@ -3,11 +3,7 @@ import { NextResponse } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { QuotationPdf } from "@/components/pdf/QuotationPdf";
-import {
-  getSignatureDataUri,
-  sanitizeQtnFilename,
-  uploadQuotationPdf,
-} from "@/lib/storage";
+import { getSignatureDataUri, sanitizeQtnFilename } from "@/lib/storage";
 import type {
   CompanySettings,
   Quotation,
@@ -21,10 +17,8 @@ export async function GET(
   const { id } = await params;
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const { data: claimsData } = await supabase.auth.getClaims();
+  if (!claimsData?.claims) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -57,13 +51,8 @@ export async function GET(
     }) as unknown as React.ReactElement<DocumentProps>
   );
 
-  const pdfPath = await uploadQuotationPdf(quotation.qtn_no, buffer);
-  if (pdfPath && pdfPath !== quotation.pdf_path) {
-    await supabase
-      .from("quotations")
-      .update({ pdf_path: pdfPath })
-      .eq("id", quotation.id);
-  }
+  // Print/preview only: no storage upload here (it added ~0.5s per open).
+  // Sending a quotation renders and stores its own copy.
 
   const safeFilename = `${sanitizeQtnFilename(quotation.qtn_no)}.pdf`;
 

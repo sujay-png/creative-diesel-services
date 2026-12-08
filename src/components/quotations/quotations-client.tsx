@@ -30,10 +30,14 @@ import {
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { deleteQuotation } from "@/actions/quotations";
 import { formatDateDisplay, formatINR } from "@/lib/format";
-import type { Quotation } from "@/lib/types";
+import type { QuotationListItem } from "@/lib/types";
+import { ListPagination } from "@/components/list-pagination";
 
 interface QuotationsClientProps {
-  quotations: Quotation[];
+  quotations: QuotationListItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
   query: string;
   dateFrom: string;
   dateTo: string;
@@ -41,6 +45,9 @@ interface QuotationsClientProps {
 
 export function QuotationsClient({
   quotations,
+  totalCount,
+  page,
+  pageSize,
   query,
   dateFrom,
   dateTo,
@@ -50,11 +57,12 @@ export function QuotationsClient({
   const [searchInput, setSearchInput] = React.useState(query);
   const [fromInput, setFromInput] = React.useState(dateFrom);
   const [toInput, setToInput] = React.useState(dateTo);
-  const [deletingQtn, setDeletingQtn] = React.useState<Quotation | null>(null);
+  const [deletingQtn, setDeletingQtn] = React.useState<QuotationListItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
 
   const updateParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page"); // new search/filter starts at page 1
     for (const [k, v] of Object.entries(updates)) {
       if (v === null || v === "") params.delete(k);
       else params.set(k, v);
@@ -256,6 +264,14 @@ export function QuotationsClient({
           )}
         </CardContent>
       </Card>
+
+      <ListPagination
+        page={page}
+        pageSize={pageSize}
+        totalCount={totalCount}
+        shownCount={quotations.length}
+        itemLabel="quotations"
+      />
 
       <ConfirmDialog
         open={Boolean(deletingQtn)}

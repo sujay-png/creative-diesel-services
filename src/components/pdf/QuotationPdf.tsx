@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     left: 22,
     right: 22,
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end", // page number on the right
     fontSize: 6.8,
     color: "#444444",
   },
@@ -689,7 +689,6 @@ export function QuotationPdf({
         </View>
 
         <View style={styles.footer} fixed>
-          <Text>Subject to Mangalore Jurisdiction</Text>
           <Text
             render={({ pageNumber, totalPages }) =>
               `Page ${pageNumber} of ${totalPages}`

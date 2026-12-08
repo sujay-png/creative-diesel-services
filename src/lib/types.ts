@@ -89,6 +89,12 @@ export interface CustomerSnapshot {
   email: string | null;
 }
 
+/** Columns the quotations list needs (skips bank details, terms, totals breakdown). */
+export type QuotationListItem = Pick<
+  Quotation,
+  "id" | "qtn_no" | "qtn_date" | "service_type" | "grand_total" | "status" | "customer_snapshot"
+>;
+
 export interface Quotation {
   id: string;
   qtn_no: string;

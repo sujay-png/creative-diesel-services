@@ -11,9 +11,9 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Local JWT check (no Auth round trip); middleware already guards these routes.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims;
 
   if (!user) {
     redirect("/login");
@@ -27,7 +27,7 @@ export default async function DashboardLayout({
 
   return (
     <DashboardShell
-      userEmail={user.email}
+      userEmail={typeof user.email === "string" ? user.email : null}
       settingsTrigger={<SettingsDialog />}
       notificationBell={
         <NotificationBell

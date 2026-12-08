@@ -29,16 +29,23 @@ import { CustomerFormDialog } from "@/components/customers/customer-form-dialog"
 import { CustomerViewDialog } from "@/components/customers/customer-view-dialog";
 import { deleteCustomer } from "@/actions/customers";
 import { formatDateDisplay } from "@/lib/format";
+import { ListPagination } from "@/components/list-pagination";
 import type { Customer } from "@/lib/types";
 
 interface CustomersClientProps {
   customers: Customer[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
   query: string;
   typeFilter: string;
 }
 
 export function CustomersClient({
   customers,
+  totalCount,
+  page,
+  pageSize,
   query,
   typeFilter,
 }: CustomersClientProps) {
@@ -73,6 +80,7 @@ export function CustomersClient({
 
   const updateParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
+    params.delete("page"); // new search/filter starts at page 1
     for (const [k, v] of Object.entries(updates)) {
       if (v === null || v === "") params.delete(k);
       else params.set(k, v);
@@ -247,6 +255,14 @@ export function CustomersClient({
           )}
         </CardContent>
       </Card>
+
+      <ListPagination
+        page={page}
+        pageSize={pageSize}
+        totalCount={totalCount}
+        shownCount={customers.length}
+        itemLabel="customers"
+      />
 
       <CustomerFormDialog
         open={formOpen}
