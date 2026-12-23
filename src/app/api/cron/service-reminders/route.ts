@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const today = todayIST();
 
   const [settingsRes, customersRes] = await Promise.all([
-    admin.from("company_settings").select("*").eq("id", 1).single(),
+    admin.from("company_settings").select("*"),
     admin
       .from("customers")
       .select("*")
@@ -31,7 +31,12 @@ export async function GET(request: Request) {
     );
   }
 
-  const settings = settingsRes.data as CompanySettings | null;
+  const settingsByUser = new Map<string, CompanySettings>();
+  for (const row of (settingsRes.data ?? []) as CompanySettings[]) {
+    if (row.user_id) {
+      settingsByUser.set(row.user_id, row);
+    }
+  }
   const customers = (customersRes.data ?? []) as Customer[];
 
   let created = 0;
@@ -47,6 +52,7 @@ export async function GET(request: Request) {
       .from("notifications")
       .upsert(
         {
+          user_id: customer.user_id ?? null,
           customer_id: customer.id,
           kind,
           due_date: customer.next_service_date!,
@@ -81,6 +87,9 @@ export async function GET(request: Request) {
         `Engine ${customer.engine_serial_no} (${customer.site_location || "No site"}) due on ${dueFormatted}`
       );
 
+      const settings = customer.user_id
+        ? settingsByUser.get(customer.user_id) ?? null
+        : null;
       if (insertedId && settings) {
         const recipients = [...(settings.reminder_whatsapp_numbers ?? [])];
         if (

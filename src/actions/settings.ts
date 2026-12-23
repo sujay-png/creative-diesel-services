@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { detectImageType, getSignatureDataUri } from "@/lib/storage";
 import { cleanSignatureImage, SignatureCleanupError } from "@/lib/signature-image";
 import { normalizeIndianPhone } from "@/lib/phone";
+import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import type { ActionResult, CompanySettings, ServiceType } from "@/lib/types";
 
 export async function getSettingsBundle(): Promise<
@@ -17,7 +18,7 @@ export async function getSettingsBundle(): Promise<
 > {
   const supabase = await createClient();
   const [settingsRes, stRes] = await Promise.all([
-    supabase.from("company_settings").select("*").eq("id", 1).single(),
+    getOrCreateCompanySettings(supabase),
     supabase
       .from("service_types")
       .select("*")
@@ -26,10 +27,10 @@ export async function getSettingsBundle(): Promise<
   ]);
 
   if (settingsRes.error || !settingsRes.data) {
-    return { ok: false, error: settingsRes.error?.message ?? "Settings not found" };
+    return { ok: false, error: settingsRes.error ?? "Settings not found" };
   }
 
-  const settings = settingsRes.data as CompanySettings;
+  const settings = settingsRes.data;
   const signatureDataUri = await getSignatureDataUri(settings.signature_path);
 
   return {
@@ -46,6 +47,12 @@ export async function updateCompanySettings(
   input: Omit<CompanySettings, "id" | "updated_at">
 ): Promise<ActionResult<CompanySettings>> {
   const supabase = await createClient();
+  const { data: existing, userId, error: settingsErr } =
+    await getOrCreateCompanySettings(supabase);
+
+  if (settingsErr || !existing || !userId) {
+    return { ok: false, error: settingsErr ?? "Not authenticated" };
+  }
 
   const normalizedNumbers = (input.reminder_whatsapp_numbers ?? [])
     .map((n) => normalizeIndianPhone(n) ?? n.trim())
@@ -69,7 +76,7 @@ export async function updateCompanySettings(
       reminder_whatsapp_numbers: normalizedNumbers,
       remind_customer_on_whatsapp: Boolean(input.remind_customer_on_whatsapp),
     })
-    .eq("id", 1)
+    .eq("user_id", userId)
     .select()
     .single();
 
@@ -126,8 +133,14 @@ export async function uploadSignatureImage(
     type = detected;
   }
 
+  const supabase = await createClient();
+  const { userId, error: settingsErr } = await getOrCreateCompanySettings(supabase);
+  if (settingsErr || !userId) {
+    return { ok: false, error: settingsErr ?? "Not authenticated" };
+  }
+
   const ext = type === "png" ? "png" : "jpg";
-  const path = `signature.${ext}`;
+  const path = `${userId}/signature.${ext}`;
 
   const admin = createAdminClient();
   const { error: uploadErr } = await admin.storage
@@ -144,13 +157,12 @@ export async function uploadSignatureImage(
   // Remove the old signature saved under the other extension, if any.
   await admin.storage
     .from("branding")
-    .remove([ext === "png" ? "signature.jpg" : "signature.png"]);
+    .remove([`${userId}/${ext === "png" ? "signature.jpg" : "signature.png"}`]);
 
-  const supabase = await createClient();
   await supabase
     .from("company_settings")
     .update({ signature_path: path })
-    .eq("id", 1);
+    .eq("user_id", userId);
 
   const dataUri = await getSignatureDataUri(path);
   return { ok: true, data: { path, dataUri, cleaned } };

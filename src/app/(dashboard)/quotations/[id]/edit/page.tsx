@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import { QuotationForm } from "@/components/quotations/quotation-form";
 import type {
   CompanySettings,
@@ -26,7 +27,7 @@ export default async function EditQuotationPage({
         .select("*")
         .eq("quotation_id", id)
         .order("sr_no", { ascending: true }),
-      supabase.from("company_settings").select("*").eq("id", 1).single(),
+      getOrCreateCompanySettings(supabase),
       supabase
         .from("service_types")
         .select("*")

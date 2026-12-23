@@ -14,6 +14,7 @@ import {
 import { sendWhatsAppQuotation } from "@/lib/whatsapp";
 import { sendQuotationEmail } from "@/lib/email";
 import { formatINR } from "@/lib/format";
+import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import type {
   ActionResult,
   CompanySettings,
@@ -56,7 +57,7 @@ export async function sendQuotationAction(
       .select("*")
       .eq("quotation_id", input.quotationId)
       .order("sr_no", { ascending: true }),
-    supabase.from("company_settings").select("*").eq("id", 1).single(),
+    getOrCreateCompanySettings(supabase),
   ]);
 
   if (qtnRes.error || !qtnRes.data || !settingsRes.data) {

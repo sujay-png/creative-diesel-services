@@ -4,6 +4,7 @@ import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { QuotationPdf } from "@/components/pdf/QuotationPdf";
 import { getSignatureDataUri, sanitizeQtnFilename } from "@/lib/storage";
+import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import type {
   CompanySettings,
   Quotation,
@@ -29,7 +30,7 @@ export async function GET(
       .select("*")
       .eq("quotation_id", id)
       .order("sr_no", { ascending: true }),
-    supabase.from("company_settings").select("*").eq("id", 1).single(),
+    getOrCreateCompanySettings(supabase),
   ]);
 
   if (qtnRes.error || !qtnRes.data || !settingsRes.data) {

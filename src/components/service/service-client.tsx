@@ -7,10 +7,12 @@ import { differenceInCalendarDays, differenceInMonths, parseISO } from "date-fns
 import {
   CheckCircle2,
   FilePlus2,
+  FileSpreadsheet,
   History,
   Search,
   Wrench,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -153,24 +155,122 @@ export function ServiceClient({
     { key: "upcoming", label: "Upcoming", count: counts.upcoming },
   ];
 
+  const handleExportExcel = async () => {
+    if (filtered.length === 0) return;
+    try {
+      const ExcelJS = (await import("exceljs")).default;
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Service Schedule");
+
+      worksheet.columns = [
+        { header: "Due Date", key: "dueDate", width: 15 },
+        { header: "Status", key: "status", width: 22 },
+        { header: "Customer", key: "customer", width: 30 },
+        { header: "Customer Type", key: "customerType", width: 16 },
+        { header: "Engine Serial No.", key: "engineSerialNo", width: 20 },
+        { header: "Engine Model", key: "engineModel", width: 20 },
+        { header: "Site Location", key: "siteLocation", width: 26 },
+        { header: "Contact Person", key: "contactPerson", width: 22 },
+        { header: "Contact Number", key: "contactNumber", width: 18 },
+        { header: "Email", key: "email", width: 26 },
+        { header: "Commissioning Date", key: "commissioningDate", width: 20 },
+      ];
+
+      for (const { customer, meta } of filtered) {
+        worksheet.addRow({
+          dueDate: formatDateDisplay(customer.next_service_date),
+          status: meta.label,
+          customer: customer.name,
+          customerType: customer.customer_type,
+          engineSerialNo: customer.engine_serial_no,
+          engineModel: customer.engine_model ?? "",
+          siteLocation: customer.site_location ?? "",
+          contactPerson: customer.contact_person ?? "",
+          contactNumber: customer.contact_number ?? "",
+          email: customer.email ?? "",
+          commissioningDate: customer.commissioning_date
+            ? formatDateDisplay(customer.commissioning_date)
+            : "",
+        });
+      }
+
+      const thinBorder = {
+        top: { style: "thin" as const },
+        left: { style: "thin" as const },
+        bottom: { style: "thin" as const },
+        right: { style: "thin" as const },
+      };
+
+      const headerRow = worksheet.getRow(1);
+      headerRow.height = 24;
+      headerRow.eachCell((cell) => {
+        cell.font = { bold: true, size: 13 };
+        cell.alignment = { vertical: "middle" };
+        cell.border = thinBorder;
+      });
+
+      worksheet.eachRow((row, rowNumber) => {
+        if (rowNumber === 1) return;
+        row.eachCell((cell) => {
+          cell.font = { size: 11 };
+          cell.alignment = { vertical: "middle" };
+          cell.border = thinBorder;
+        });
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const suffix = statusFilter === "all" ? "" : `-${statusFilter}`;
+      link.href = url;
+      link.download = `service-schedule${suffix}-${todayStr}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+
+      toast.success(
+        `Exported ${filtered.length} service record${filtered.length === 1 ? "" : "s"} to Excel`
+      );
+    } catch (error) {
+      console.error("Failed to export service schedule:", error);
+      toast.error("Failed to export to Excel");
+    }
+  };
+
   return (
     <div className="space-y-4">
-      {/* Status filter chips */}
-      <div className="flex flex-wrap items-center gap-2">
-        {chips.map((chip) => (
-          <Button
-            key={chip.key}
-            size="sm"
-            variant={statusFilter === chip.key ? "default" : "outline"}
-            onClick={() => setStatusFilter(chip.key)}
-            className="h-8"
-          >
-            {chip.label}
-            <span className="ml-1.5 rounded-full bg-background/20 px-1.5 py-0.5 text-xs">
-              {chip.count}
-            </span>
-          </Button>
-        ))}
+      {/* Status filter chips & export */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <Button
+              key={chip.key}
+              size="sm"
+              variant={statusFilter === chip.key ? "default" : "outline"}
+              onClick={() => setStatusFilter(chip.key)}
+              className="h-8"
+            >
+              {chip.label}
+              <span className="ml-1.5 rounded-full bg-background/20 px-1.5 py-0.5 text-xs">
+                {chip.count}
+              </span>
+            </Button>
+          ))}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8"
+          disabled={filtered.length === 0}
+          onClick={handleExportExcel}
+        >
+          <FileSpreadsheet className="mr-1.5 h-4 w-4" />
+          Export to Excel
+        </Button>
       </div>
 
       {/* Search & date range */}

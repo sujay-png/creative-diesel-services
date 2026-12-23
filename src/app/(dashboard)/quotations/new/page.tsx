@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import { QuotationForm } from "@/components/quotations/quotation-form";
 import type {
   CompanySettings,
@@ -18,7 +19,7 @@ export default async function NewQuotationPage({
   const supabase = await createClient();
 
   const [settingsRes, stRes, custRes, prodRes, prefillRes] = await Promise.all([
-    supabase.from("company_settings").select("*").eq("id", 1).single(),
+    getOrCreateCompanySettings(supabase),
     supabase
       .from("service_types")
       .select("*")

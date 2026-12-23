@@ -59,6 +59,7 @@ export function ProductsClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = React.useState(query);
+  const lastPushedQueryRef = React.useRef(query);
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(
     null
@@ -80,21 +81,42 @@ export function ProductsClient({
   }, [searchParams, router]);
 
   React.useEffect(() => {
-    setSearchInput(query);
+    if (query !== lastPushedQueryRef.current) {
+      lastPushedQueryRef.current = query;
+      setSearchInput(query);
+    }
   }, [query]);
 
-  const updateParams = (updates: Record<string, string | null>) => {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [k, v] of Object.entries(updates)) {
-      if (v === null || v === "") params.delete(k);
-      else params.set(k, v);
-    }
-    router.push(`/products?${params.toString()}`);
-  };
+  const updateParams = React.useCallback(
+    (updates: Record<string, string | null>, replace = false) => {
+      const params = new URLSearchParams(searchParams.toString());
+      for (const [k, v] of Object.entries(updates)) {
+        if (v === null || v === "") params.delete(k);
+        else params.set(k, v);
+      }
+      const qs = params.toString();
+      const url = qs ? `/products?${qs}` : "/products";
+      if (replace) router.replace(url);
+      else router.push(url);
+    },
+    [searchParams, router]
+  );
+
+  React.useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === lastPushedQueryRef.current) return;
+    const t = setTimeout(() => {
+      lastPushedQueryRef.current = trimmed;
+      updateParams({ q: trimmed || null, page: "1" }, true);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [searchInput, updateParams]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    updateParams({ q: searchInput.trim() || null, page: "1" });
+    const trimmed = searchInput.trim();
+    lastPushedQueryRef.current = trimmed;
+    updateParams({ q: trimmed || null, page: "1" });
   };
 
   const handleToggleActive = async (product: Product) => {

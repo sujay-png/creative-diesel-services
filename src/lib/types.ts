@@ -7,6 +7,7 @@ export interface BankDetails {
 
 export interface CompanySettings {
   id: number;
+  user_id?: string | null;
   company_name: string;
   address_lines: string[];
   phone: string | null;
@@ -28,6 +29,7 @@ export type CustomerType = "individual" | "company";
 
 export interface Customer {
   id: string;
+  user_id?: string | null;
   name: string;
   customer_type: CustomerType;
   address: string | null;
