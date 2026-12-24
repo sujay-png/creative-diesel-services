@@ -225,6 +225,10 @@ export function QuotationForm({
   const [custQuery, setCustQuery] = React.useState("");
   const [custResults, setCustResults] =
     React.useState<Customer[]>(initialCustomers);
+  const [engineSuggestOpen, setEngineSuggestOpen] = React.useState(false);
+  const [engineSuggestions, setEngineSuggestions] = React.useState<Customer[]>(
+    []
+  );
 
   const [activeProductRow, setActiveProductRow] = React.useState<string | null>(
     null
@@ -260,6 +264,22 @@ export function QuotationForm({
     }, 200);
     return () => clearTimeout(t);
   }, [custQuery]);
+
+  React.useEffect(() => {
+    const q = engineSerialNo.trim();
+    if (!q || q.toUpperCase() === lastEngineLookup.current) {
+      setEngineSuggestions([]);
+      setEngineSuggestOpen(false);
+      return;
+    }
+    const t = setTimeout(() => {
+      searchCustomersForQuotation(q).then((results) => {
+        setEngineSuggestions(results);
+        setEngineSuggestOpen(results.length > 0);
+      });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [engineSerialNo]);
 
   React.useEffect(() => {
     const t = setTimeout(() => {
@@ -304,6 +324,8 @@ export function QuotationForm({
     setPlaceOfSupply(c.site_location ? `SITE: ${c.site_location}` : "");
     setTaxOverride(null);
     setCustOpen(false);
+    setEngineSuggestOpen(false);
+    setEngineSuggestions([]);
   };
 
   const selectProductForRow = (rowKey: string, p: Product) => {
@@ -633,22 +655,72 @@ export function QuotationForm({
                 <Kbd>Ctrl+E</Kbd>
               </Label>
               <div className="flex gap-2">
-                <Input
-                  ref={engineInputRef}
-                  placeholder="Type engine no. and press Enter"
-                  value={engineSerialNo}
-                  onChange={(e) => setEngineSerialNo(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
-                    e.preventDefault();
-                    void lookupEngine(true).then((found) => {
-                      if (found && items[0]) setPendingFocus(materialSel(items[0].key));
-                    });
-                  }}
-                  onBlur={() => void lookupEngine(false)}
-                  className="font-mono"
-                  required
-                />
+                <div className="relative flex-1">
+                  <Input
+                    ref={engineInputRef}
+                    placeholder="Type engine serial no. to search..."
+                    value={engineSerialNo}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEngineSerialNo(val);
+                      if (!val.trim()) {
+                        setEngineSuggestions([]);
+                        setEngineSuggestOpen(false);
+                      }
+                    }}
+                    onFocus={() => {
+                      if (
+                        engineSerialNo.trim() &&
+                        engineSerialNo.trim().toUpperCase() !==
+                          lastEngineLookup.current &&
+                        engineSuggestions.length > 0
+                      ) {
+                        setEngineSuggestOpen(true);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setEngineSuggestOpen(false);
+                        return;
+                      }
+                      if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
+                      e.preventDefault();
+                      setEngineSuggestOpen(false);
+                      void lookupEngine(true).then((found) => {
+                        if (found && items[0]) setPendingFocus(materialSel(items[0].key));
+                      });
+                    }}
+                    onBlur={() => {
+                      setEngineSuggestOpen(false);
+                      void lookupEngine(false);
+                    }}
+                    className="font-mono"
+                    required
+                  />
+                  {engineSuggestOpen && engineSuggestions.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+                      {engineSuggestions.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            selectCustomer(c);
+                          }}
+                          className="flex w-full flex-col items-start rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                        >
+                          <span className="font-mono text-xs font-medium">
+                            {c.engine_serial_no}
+                          </span>
+                          <span className="w-full truncate text-xs text-muted-foreground">
+                            {c.name}
+                            {c.site_location ? ` · ${c.site_location}` : ""}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <Popover open={custOpen} onOpenChange={setCustOpen}>
                   <PopoverTrigger asChild>
                     <Button type="button" variant="outline" className="shrink-0">
