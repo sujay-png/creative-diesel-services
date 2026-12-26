@@ -8,38 +8,38 @@ import type { CompanySettings } from "@/lib/types";
 export async function getOrCreateCompanySettings(
   supabase: SupabaseClient
 ): Promise<{ data: CompanySettings | null; userId: string | null; error?: string }> {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  // Local token check instead of a round trip to Supabase Auth; the database
+  // still enforces row-level security on every query below.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims?.sub;
 
-  if (authError || !user) {
+  if (!userId) {
     return { data: null, userId: null, error: "Not authenticated" };
   }
 
   const { data: existing, error: fetchError } = await supabase
     .from("company_settings")
     .select("*")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .maybeSingle();
 
   if (fetchError) {
-    return { data: null, userId: user.id, error: fetchError.message };
+    return { data: null, userId, error: fetchError.message };
   }
 
   if (existing) {
-    return { data: existing as CompanySettings, userId: user.id };
+    return { data: existing as CompanySettings, userId };
   }
 
   const { data: created, error: insertError } = await supabase
     .from("company_settings")
-    .insert({ user_id: user.id })
+    .insert({ user_id: userId })
     .select()
     .single();
 
   if (insertError) {
-    return { data: null, userId: user.id, error: insertError.message };
+    return { data: null, userId, error: insertError.message };
   }
 
-  return { data: created as CompanySettings, userId: user.id };
+  return { data: created as CompanySettings, userId };
 }

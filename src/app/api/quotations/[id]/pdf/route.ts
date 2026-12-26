@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { QuotationPdf } from "@/components/pdf/QuotationPdf";
-import { getSignatureDataUri, sanitizeQtnFilename } from "@/lib/storage";
+import { getSignatureDataUri } from "@/lib/storage";
+import { sanitizeQtnFilename } from "@/lib/storage-paths";
 import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import type {
   CompanySettings,
@@ -41,7 +42,7 @@ export async function GET(
   const items = (itemsRes.data ?? []) as QuotationItem[];
   const settings = settingsRes.data as CompanySettings;
 
-  const signatureDataUri = await getSignatureDataUri(settings.signature_path);
+  const signatureDataUri = await getSignatureDataUri(settings);
 
   const buffer = await renderToBuffer(
     React.createElement(QuotationPdf, {

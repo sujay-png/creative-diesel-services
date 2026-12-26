@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus,
-  Search,
   Eye,
   Pencil,
   Trash2,
@@ -17,6 +16,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/search-input";
+import { useLiveSearch } from "@/lib/use-live-search";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -54,19 +55,11 @@ export function QuotationsClient({
 }: QuotationsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [searchInput, setSearchInput] = React.useState(query);
-  const lastPushedQueryRef = React.useRef(query);
+  const [pending, startTransition] = React.useTransition();
   const [fromInput, setFromInput] = React.useState(dateFrom);
   const [toInput, setToInput] = React.useState(dateTo);
   const [deletingQtn, setDeletingQtn] = React.useState<QuotationListItem | null>(null);
   const [deleting, setDeleting] = React.useState(false);
-
-  React.useEffect(() => {
-    if (query !== lastPushedQueryRef.current) {
-      lastPushedQueryRef.current = query;
-      setSearchInput(query);
-    }
-  }, [query]);
 
   const updateParams = React.useCallback(
     (updates: Record<string, string | null>, replace = false) => {
@@ -78,28 +71,22 @@ export function QuotationsClient({
       }
       const qs = params.toString();
       const url = qs ? `/quotations?${qs}` : "/quotations";
-      if (replace) router.replace(url);
-      else router.push(url);
+      startTransition(() => {
+        if (replace) router.replace(url);
+        else router.push(url);
+      });
     },
     [searchParams, router]
   );
 
-  React.useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === lastPushedQueryRef.current) return;
-    const t = setTimeout(() => {
-      lastPushedQueryRef.current = trimmed;
-      updateParams({ q: trimmed || null }, true);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [searchInput, updateParams]);
+  const [searchInput, setSearchInput] = useLiveSearch(query, (q) =>
+    updateParams({ q: q || null }, true)
+  );
 
   const handleFilterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = searchInput.trim();
-    lastPushedQueryRef.current = trimmed;
     updateParams({
-      q: trimmed || null,
+      q: searchInput.trim() || null,
       from: fromInput || null,
       to: toInput || null,
     });
@@ -129,16 +116,13 @@ export function QuotationsClient({
           onSubmit={handleFilterSubmit}
           className="flex flex-wrap items-center gap-2"
         >
-          <div className="relative w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search QTN no, customer, engine..."
-              data-page-search
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-8"
-            />
-          </div>
+          <SearchInput
+            className="w-64"
+            placeholder="Search QTN no, customer, engine..."
+            value={searchInput}
+            onValueChange={setSearchInput}
+            pending={pending}
+          />
           <Input
             type="date"
             value={fromInput}
@@ -159,7 +143,6 @@ export function QuotationsClient({
               type="button"
               variant="ghost"
               onClick={() => {
-                lastPushedQueryRef.current = "";
                 setSearchInput("");
                 setFromInput("");
                 setToInput("");

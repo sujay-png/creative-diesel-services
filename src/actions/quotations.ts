@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { computeQuotationTotals } from "@/lib/gst";
 import { amountInWords } from "@/lib/amount-in-words";
-import { cleanSearch, escapeLike } from "@/lib/search";
+import { escapeLike } from "@/lib/search";
 import {
   quotationPayloadSchema,
   type QuotationPayloadInput,
@@ -127,41 +127,4 @@ export async function getProductByMaterialNo(
     .limit(1)
     .maybeSingle();
   return (data as Product | null) ?? null;
-}
-
-export async function searchCustomersForQuotation(
-  query: string
-): Promise<Customer[]> {
-  const supabase = await createClient();
-  let req = supabase
-    .from("customers")
-    .select("*")
-    .order("name", { ascending: true })
-    .limit(20);
-
-  const q = cleanSearch(query);
-  if (q) {
-    req = req.or(`engine_serial_no.ilike.%${q}%,name.ilike.%${q}%`);
-  }
-  const { data } = await req;
-  return (data ?? []) as Customer[];
-}
-
-export async function searchProductsForQuotation(
-  query: string
-): Promise<Product[]> {
-  const supabase = await createClient();
-  let req = supabase
-    .from("products")
-    .select("*")
-    .eq("is_active", true)
-    .order("material_no", { ascending: true })
-    .limit(25);
-
-  const q = cleanSearch(query);
-  if (q) {
-    req = req.or(`material_no.ilike.%${q}%,description.ilike.%${q}%`);
-  }
-  const { data } = await req;
-  return (data ?? []) as Product[];
 }

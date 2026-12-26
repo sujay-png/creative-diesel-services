@@ -386,7 +386,7 @@ export function SettingsDialog() {
                   <Label>Authorised Signatory Phone</Label>
                   <Input
                     value={settings.signatory_phone ?? ""}
-                    placeholder="+91..."
+                    placeholder="Enter phone"
                     onChange={(e) =>
                       setSettings({
                         ...settings,
@@ -463,7 +463,7 @@ export function SettingsDialog() {
                     {serviceTypes.map((st) => (
                       <div
                         key={st.id}
-                        className="flex items-center justify-between rounded border px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs"
                       >
                         <span>
                           {st.name}{" "}
@@ -494,7 +494,7 @@ export function SettingsDialog() {
                 <div className="space-y-1.5">
                   <Label>Admin / Owner WhatsApp Numbers (comma-separated)</Label>
                   <Input
-                    placeholder="+919742294148, +91..."
+                    placeholder="Separate numbers with commas"
                     value={reminderNumbersText}
                     onChange={(e) => setReminderNumbersText(e.target.value)}
                   />

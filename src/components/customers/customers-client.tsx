@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus, Search, Eye, Pencil, Trash2, Users } from "lucide-react";
+import { Plus, Eye, Pencil, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -25,12 +26,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { CustomerFormDialog } from "@/components/customers/customer-form-dialog";
-import { CustomerViewDialog } from "@/components/customers/customer-view-dialog";
 import { deleteCustomer } from "@/actions/customers";
 import { formatDateDisplay } from "@/lib/format";
 import { ListPagination } from "@/components/list-pagination";
+import { matchCustomers } from "@/lib/customer-match";
+import { useLiveSearch } from "@/lib/use-live-search";
 import type { Customer } from "@/lib/types";
+
+// Loaded only when first opened, to keep the page itself light.
+const CustomerFormDialog = dynamic(() =>
+  import("@/components/customers/customer-form-dialog").then((m) => m.CustomerFormDialog)
+);
+const CustomerViewDialog = dynamic(() =>
+  import("@/components/customers/customer-view-dialog").then((m) => m.CustomerViewDialog)
+);
 
 interface CustomersClientProps {
   customers: Customer[];
@@ -51,8 +60,7 @@ export function CustomersClient({
 }: CustomersClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [searchInput, setSearchInput] = React.useState(query);
-  const lastPushedQueryRef = React.useRef(query);
+  const [pending, startTransition] = React.useTransition();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingCustomer, setEditingCustomer] = React.useState<Customer | null>(
     null
@@ -63,13 +71,6 @@ export function CustomersClient({
   const [deletingCustomer, setDeletingCustomer] =
     React.useState<Customer | null>(null);
   const [deleting, setDeleting] = React.useState(false);
-
-  React.useEffect(() => {
-    if (query !== lastPushedQueryRef.current) {
-      lastPushedQueryRef.current = query;
-      setSearchInput(query);
-    }
-  }, [query]);
 
   // F3 (global shortcut) lands here with ?new=1: open the Add form, then drop the flag.
   React.useEffect(() => {
@@ -92,28 +93,31 @@ export function CustomersClient({
       }
       const qs = params.toString();
       const url = qs ? `/customers?${qs}` : "/customers";
-      if (replace) router.replace(url);
-      else router.push(url);
+      startTransition(() => {
+        if (replace) router.replace(url);
+        else router.push(url);
+      });
     },
     [searchParams, router]
   );
 
-  React.useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === lastPushedQueryRef.current) return;
-    const t = setTimeout(() => {
-      lastPushedQueryRef.current = trimmed;
-      updateParams({ q: trimmed || null }, true);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [searchInput, updateParams]);
+  // When every customer is already on the page, filter right here with no
+  // server trip. Longer lists search the database (all pages) as you type.
+  const hasAll = !query && typeFilter === "all" && totalCount <= customers.length;
+  const [searchInput, setSearchInput] = useLiveSearch(
+    query,
+    (q) => updateParams({ q: q || null }, true),
+    { enabled: !hasAll }
+  );
+  const shown = React.useMemo(
+    () => (hasAll ? matchCustomers(customers, searchInput) : customers),
+    [hasAll, customers, searchInput]
+  );
+  const isSearching = searchInput.trim() !== "" || typeFilter !== "all";
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchInput.trim();
-    lastPushedQueryRef.current = trimmed;
-    updateParams({ q: trimmed || null });
-  };
+  const closeView = React.useCallback((open: boolean) => {
+    if (!open) setViewingCustomerId(null);
+  }, []);
 
   const handleDelete = async () => {
     if (!deletingCustomer) return;
@@ -136,27 +140,21 @@ export function CustomersClient({
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex flex-1 items-center gap-2 max-w-lg"
-        >
-          <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search name, engine serial no, or contact..."
-              data-page-search
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-          <Button type="submit" variant="secondary">
-            Search
-          </Button>
+        <div className="flex flex-1 items-center gap-2 max-w-lg">
+          <SearchInput
+            className="flex-1"
+            placeholder="Search name, engine serial no, or contact..."
+            value={searchInput}
+            onValueChange={setSearchInput}
+            pending={pending}
+          />
           <Select
             value={typeFilter}
             onValueChange={(val) =>
-              updateParams({ type: val === "all" ? null : val })
+              updateParams({
+                type: val === "all" ? null : val,
+                q: searchInput.trim() || null,
+              })
             }
           >
             <SelectTrigger className="w-36">
@@ -168,7 +166,7 @@ export function CustomersClient({
               <SelectItem value="company">Company</SelectItem>
             </SelectContent>
           </Select>
-        </form>
+        </div>
 
         <Button
           onClick={() => {
@@ -185,13 +183,14 @@ export function CustomersClient({
       {/* Table */}
       <Card>
         <CardContent className="p-0">
-          {customers.length === 0 ? (
+          {shown.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
               <Users className="h-10 w-10 text-muted-foreground mb-3" />
               <p className="text-sm font-medium">No customers found</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Add your first generator/engine customer to track service
-                schedules and issue quotations.
+                {isSearching
+                  ? "Nothing matches your search. Clear it to see all customers."
+                  : "Add your first generator/engine customer to track service schedules and issue quotations."}
               </p>
             </div>
           ) : (
@@ -210,7 +209,7 @@ export function CustomersClient({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {customers.map((c) => (
+                  {shown.map((c) => (
                     <TableRow key={c.id}>
                       <TableCell className="font-medium max-w-xs truncate">
                         {c.name}
@@ -286,17 +285,21 @@ export function CustomersClient({
         itemLabel="customers"
       />
 
-      <CustomerFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        customer={editingCustomer}
-        onSaved={() => router.refresh()}
-      />
+      {formOpen && (
+        <CustomerFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          customer={editingCustomer}
+          onSaved={() => router.refresh()}
+        />
+      )}
 
-      <CustomerViewDialog
-        customerId={viewingCustomerId}
-        onOpenChange={(open) => !open && setViewingCustomerId(null)}
-      />
+      {viewingCustomerId && (
+        <CustomerViewDialog
+          customerId={viewingCustomerId}
+          onOpenChange={closeView}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingCustomer)}

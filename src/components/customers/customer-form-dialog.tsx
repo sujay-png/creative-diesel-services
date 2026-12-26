@@ -132,7 +132,7 @@ export function CustomerFormDialog({
                 <Label htmlFor="name">Customer Name *</Label>
                 <Input
                   id="name"
-                  placeholder="K.M. GIRISH KUMAR PWD CONTRACTOR"
+                  placeholder="Enter name"
                   {...form.register("name")}
                 />
                 {form.formState.errors.name && (
@@ -167,7 +167,7 @@ export function CustomerFormDialog({
               <Textarea
                 id="address"
                 rows={2}
-                placeholder="Door No, Street, Taluk, District, PIN"
+                placeholder="Enter address"
                 {...form.register("address")}
               />
             </div>
@@ -177,7 +177,7 @@ export function CustomerFormDialog({
                 <Label htmlFor="engine_serial_no">Engine Serial No. *</Label>
                 <Input
                   id="engine_serial_no"
-                  placeholder="N4H23M14845"
+                  placeholder="Enter engine no."
                   {...form.register("engine_serial_no")}
                 />
                 {form.formState.errors.engine_serial_no && (
@@ -191,7 +191,7 @@ export function CustomerFormDialog({
                 <Label htmlFor="engine_model">Engine Model</Label>
                 <Input
                   id="engine_model"
-                  placeholder="4575TCIGM-C2"
+                  placeholder="Enter model"
                   {...form.register("engine_model")}
                 />
               </div>
@@ -200,7 +200,7 @@ export function CustomerFormDialog({
                 <Label htmlFor="site_location">Site Location</Label>
                 <Input
                   id="site_location"
-                  placeholder="BELTHANGADY"
+                  placeholder="Enter location"
                   {...form.register("site_location")}
                 />
               </div>
@@ -219,7 +219,7 @@ export function CustomerFormDialog({
                 <Label htmlFor="contact_number">Contact Number</Label>
                 <Input
                   id="contact_number"
-                  placeholder="9742294148"
+                  placeholder="10-digit number"
                   {...form.register("contact_number")}
                 />
                 {form.formState.errors.contact_number && (
@@ -234,7 +234,7 @@ export function CustomerFormDialog({
                 <Input
                   id="email"
                   type="email"
-                  placeholder="customer@example.com"
+                  placeholder="Enter email"
                   {...form.register("email")}
                 />
                 {form.formState.errors.email && (
@@ -250,7 +250,7 @@ export function CustomerFormDialog({
                 <Label htmlFor="gstin">GSTIN</Label>
                 <Input
                   id="gstin"
-                  placeholder="29ANAPK4717H1Z0"
+                  placeholder="15-character GSTIN"
                   className="uppercase"
                   {...form.register("gstin")}
                 />

@@ -43,18 +43,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EngineSearchInput } from "@/components/quotations/engine-search-input";
 import { Kbd } from "@/components/ui/kbd";
 import { focusSelector } from "@/lib/shortcuts";
 import { computeQuotationTotals, inferTaxMode, type TaxMode } from "@/lib/gst";
 import { amountInWords } from "@/lib/amount-in-words";
 import { formatINR, formatNumberIN } from "@/lib/format";
 import { todayIST } from "@/lib/fy";
+import { fetchAllCustomers, searchProducts } from "@/lib/browser-search";
 import {
   getCustomerByEngineNo,
   getProductByMaterialNo,
   saveQuotation,
-  searchCustomersForQuotation,
-  searchProductsForQuotation,
 } from "@/actions/quotations";
 import { addServiceType, deleteServiceType } from "@/actions/service-types";
 import type {
@@ -221,14 +221,10 @@ export function QuotationForm({
   );
 
   // Lookups
-  const [custOpen, setCustOpen] = React.useState(false);
-  const [custQuery, setCustQuery] = React.useState("");
-  const [custResults, setCustResults] =
+  // All customers, kept in the browser so engine no. suggestions are instant.
+  const [customers, setCustomers] =
     React.useState<Customer[]>(initialCustomers);
-  const [engineSuggestOpen, setEngineSuggestOpen] = React.useState(false);
-  const [engineSuggestions, setEngineSuggestions] = React.useState<Customer[]>(
-    []
-  );
+  const [customersLoading, setCustomersLoading] = React.useState(true);
 
   const [activeProductRow, setActiveProductRow] = React.useState<string | null>(
     null
@@ -245,11 +241,11 @@ export function QuotationForm({
   const engineInputRef = React.useRef<HTMLInputElement>(null);
   /** CSS selector to focus after the next render (e.g. a row that was just added). */
   const [pendingFocus, setPendingFocus] = React.useState<string | null>(null);
-  /** Engine no. whose customer is currently filled in, so blur doesn't refetch. */
-  const lastEngineLookup = React.useRef<string>(
-    (existingQuotation?.customer_snapshot.engine_serial_no ??
+  /** Engine no. whose customer is currently filled in; null once it is edited. */
+  const [linkedEngineNo, setLinkedEngineNo] = React.useState<string | null>(
+    existingQuotation?.customer_snapshot.engine_serial_no ??
       prefillCustomer?.engine_serial_no ??
-      "").toUpperCase()
+      null
   );
 
   React.useEffect(() => {
@@ -259,34 +255,33 @@ export function QuotationForm({
   }, [pendingFocus, items]);
 
   React.useEffect(() => {
-    const t = setTimeout(() => {
-      searchCustomersForQuotation(custQuery).then(setCustResults);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [custQuery]);
-
-  React.useEffect(() => {
-    const q = engineSerialNo.trim();
-    if (!q || q.toUpperCase() === lastEngineLookup.current) {
-      setEngineSuggestions([]);
-      setEngineSuggestOpen(false);
-      return;
-    }
-    const t = setTimeout(() => {
-      searchCustomersForQuotation(q).then((results) => {
-        setEngineSuggestions(results);
-        setEngineSuggestOpen(results.length > 0);
+    const ctrl = new AbortController();
+    fetchAllCustomers(ctrl.signal)
+      .then(setCustomers)
+      .catch((err) => {
+        if (!ctrl.signal.aborted) console.error("Loading customers failed:", err);
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setCustomersLoading(false);
       });
-    }, 200);
-    return () => clearTimeout(t);
-  }, [engineSerialNo]);
+    return () => ctrl.abort();
+  }, []);
 
   React.useEffect(() => {
+    if (!activeProductRow) return; // only while a product search is open
+    const ctrl = new AbortController();
     const t = setTimeout(() => {
-      searchProductsForQuotation(prodQuery).then(setProdResults);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [prodQuery]);
+      searchProducts(prodQuery, ctrl.signal)
+        .then(setProdResults)
+        .catch((err) => {
+          if (!ctrl.signal.aborted) console.error("Product search failed:", err);
+        });
+    }, 150);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort(); // a newer search replaces this one
+    };
+  }, [prodQuery, activeProductRow]);
 
   const taxInference = React.useMemo(
     () =>
@@ -310,7 +305,7 @@ export function QuotationForm({
   );
 
   const selectCustomer = (c: Customer) => {
-    lastEngineLookup.current = c.engine_serial_no.toUpperCase();
+    setLinkedEngineNo(c.engine_serial_no);
     setCustomerId(c.id);
     setEngineSerialNo(c.engine_serial_no);
     setEngineModel(c.engine_model ?? "");
@@ -323,9 +318,6 @@ export function QuotationForm({
     setContactEmail(c.email ?? "");
     setPlaceOfSupply(c.site_location ? `SITE: ${c.site_location}` : "");
     setTaxOverride(null);
-    setCustOpen(false);
-    setEngineSuggestOpen(false);
-    setEngineSuggestions([]);
   };
 
   const selectProductForRow = (rowKey: string, p: Product) => {
@@ -358,25 +350,19 @@ export function QuotationForm({
     setPendingFocus(materialSel(row.key));
   };
 
-  /**
-   * Type-to-fill: exact engine serial lookup. `announce` shows a toast when
-   * nothing matches (Enter), but stays quiet on blur.
-   */
-  const lookupEngine = async (announce: boolean): Promise<boolean> => {
-    const value = engineSerialNo.trim();
-    if (!value) return false;
-    if (value.toUpperCase() === lastEngineLookup.current) return true;
+  const goToFirstItem = () => {
+    if (items[0]) setPendingFocus(materialSel(items[0].key));
+  };
+
+  /** Enter with no suggestion: the customer may have been added elsewhere just now. */
+  const lookupEngine = async (value: string) => {
     const c = await getCustomerByEngineNo(value);
     if (c) {
-      lastEngineLookup.current = c.engine_serial_no.toUpperCase();
       selectCustomer(c);
-      toast.success(`Filled details for ${c.name}`);
-      return true;
+      goToFirstItem();
+    } else {
+      toast.info(`No customer with engine no. ${value}. Fill in the details manually.`);
     }
-    if (announce) {
-      toast.info(`No customer with engine no. ${value}. Fill details manually or use Lookup.`);
-    }
-    return false;
   };
 
   /** Type-to-fill: exact material no. lookup; falls back to the search popover. */
@@ -566,7 +552,7 @@ export function QuotationForm({
       {/* Top meta bands */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Left: Engine & Service */}
-        <Card>
+        <Card className="overflow-visible">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm">Engine &amp; Service</CardTitle>
           </CardHeader>
@@ -654,111 +640,29 @@ export function QuotationForm({
                 <span>Engine Serial No. *</span>
                 <Kbd>Ctrl+E</Kbd>
               </Label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    ref={engineInputRef}
-                    placeholder="Type engine serial no. to search..."
-                    value={engineSerialNo}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setEngineSerialNo(val);
-                      if (!val.trim()) {
-                        setEngineSuggestions([]);
-                        setEngineSuggestOpen(false);
-                      }
-                    }}
-                    onFocus={() => {
-                      if (
-                        engineSerialNo.trim() &&
-                        engineSerialNo.trim().toUpperCase() !==
-                          lastEngineLookup.current &&
-                        engineSuggestions.length > 0
-                      ) {
-                        setEngineSuggestOpen(true);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") {
-                        setEngineSuggestOpen(false);
-                        return;
-                      }
-                      if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
-                      e.preventDefault();
-                      setEngineSuggestOpen(false);
-                      void lookupEngine(true).then((found) => {
-                        if (found && items[0]) setPendingFocus(materialSel(items[0].key));
-                      });
-                    }}
-                    onBlur={() => {
-                      setEngineSuggestOpen(false);
-                      void lookupEngine(false);
-                    }}
-                    className="font-mono"
-                    required
-                  />
-                  {engineSuggestOpen && engineSuggestions.length > 0 && (
-                    <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
-                      {engineSuggestions.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            selectCustomer(c);
-                          }}
-                          className="flex w-full flex-col items-start rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                        >
-                          <span className="font-mono text-xs font-medium">
-                            {c.engine_serial_no}
-                          </span>
-                          <span className="w-full truncate text-xs text-muted-foreground">
-                            {c.name}
-                            {c.site_location ? ` · ${c.site_location}` : ""}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <Popover open={custOpen} onOpenChange={setCustOpen}>
-                  <PopoverTrigger asChild>
-                    <Button type="button" variant="outline" className="shrink-0">
-                      <Search className="mr-1.5 h-4 w-4" /> Lookup
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-80 p-0" align="end">
-                    <Command shouldFilter={false}>
-                      <CommandInput
-                        placeholder="Search engine no or customer..."
-                        value={custQuery}
-                        onValueChange={setCustQuery}
-                      />
-                      <CommandList>
-                        <CommandEmpty>No customers found.</CommandEmpty>
-                        <CommandGroup>
-                          {custResults.map((c) => (
-                            <CommandItem
-                              key={c.id}
-                              value={c.id}
-                              onSelect={() => selectCustomer(c)}
-                            >
-                              <div className="flex flex-col">
-                                <span className="font-mono text-xs font-medium">
-                                  {c.engine_serial_no}
-                                </span>
-                                <span className="text-xs text-muted-foreground truncate">
-                                  {c.name}
-                                </span>
-                              </div>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
+              <EngineSearchInput
+                inputRef={engineInputRef}
+                value={engineSerialNo}
+                onValueChange={(val) => {
+                  setEngineSerialNo(val);
+                  // A different engine no. is no longer the selected customer's.
+                  if (linkedEngineNo && val.trim() !== linkedEngineNo) {
+                    setLinkedEngineNo(null);
+                    setCustomerId(null);
+                  }
+                }}
+                customers={customers}
+                loading={customersLoading}
+                linkedEngineNo={linkedEngineNo}
+                onSelect={(c, how) => {
+                  selectCustomer(c);
+                  if (how === "picked") goToFirstItem();
+                }}
+                onEnterWithoutMatch={(value) => {
+                  if (value.toUpperCase() === linkedEngineNo?.toUpperCase()) goToFirstItem();
+                  else void lookupEngine(value);
+                }}
+              />
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -843,7 +747,7 @@ export function QuotationForm({
             <div className="space-y-1">
               <Label>Place of Supply</Label>
               <Input
-                placeholder="SITE: BELTHANGADY"
+                placeholder="Enter place"
                 value={placeOfSupply}
                 onChange={(e) => setPlaceOfSupply(e.target.value)}
               />
@@ -935,12 +839,12 @@ export function QuotationForm({
             <Label>Contact Phone / Email</Label>
             <div className="flex gap-2">
               <Input
-                placeholder="+91..."
+                placeholder="Phone"
                 value={contactNumber}
                 onChange={(e) => setContactNumber(e.target.value)}
               />
               <Input
-                placeholder="email"
+                placeholder="Email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
               />
@@ -1007,7 +911,7 @@ export function QuotationForm({
                           <Input
                             data-material-key={item.key}
                             value={item.material_no}
-                            placeholder="Type + Enter"
+                            placeholder="Enter code"
                             onChange={(e) =>
                               // Editing the code unlinks the product until it is looked up again.
                               updateRow(item.key, {
@@ -1094,7 +998,7 @@ export function QuotationForm({
                           data-description-key={item.key}
                           value={item.description}
                           required
-                          placeholder="Item or service description"
+                          placeholder="Enter description"
                           onChange={(e) =>
                             updateRow(item.key, { description: e.target.value })
                           }
@@ -1319,7 +1223,7 @@ export function QuotationForm({
               <Input
                 value={signatoryPhone}
                 onChange={(e) => setSignatoryPhone(e.target.value)}
-                placeholder="Optional phone shown under Authorised Signatory"
+                placeholder="Phone (optional)"
               />
             </div>
           </CardContent>

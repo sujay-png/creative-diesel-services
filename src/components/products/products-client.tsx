@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus,
-  Search,
   Pencil,
   Trash2,
   Power,
@@ -15,7 +15,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/search-input";
+import { useLiveSearch } from "@/lib/use-live-search";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -34,10 +35,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { ProductFormDialog } from "@/components/products/product-form-dialog";
 import { deleteProduct, toggleProductActive } from "@/actions/products";
 import { formatINR } from "@/lib/format";
 import type { Product } from "@/lib/types";
+
+// Loaded only when first opened, to keep the page itself light.
+const ProductFormDialog = dynamic(() =>
+  import("@/components/products/product-form-dialog").then((m) => m.ProductFormDialog)
+);
 
 interface ProductsClientProps {
   products: Product[];
@@ -58,8 +63,7 @@ export function ProductsClient({
 }: ProductsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [searchInput, setSearchInput] = React.useState(query);
-  const lastPushedQueryRef = React.useRef(query);
+  const [pending, startTransition] = React.useTransition();
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(
     null
@@ -80,13 +84,6 @@ export function ProductsClient({
     router.replace(qs ? `/products?${qs}` : "/products");
   }, [searchParams, router]);
 
-  React.useEffect(() => {
-    if (query !== lastPushedQueryRef.current) {
-      lastPushedQueryRef.current = query;
-      setSearchInput(query);
-    }
-  }, [query]);
-
   const updateParams = React.useCallback(
     (updates: Record<string, string | null>, replace = false) => {
       const params = new URLSearchParams(searchParams.toString());
@@ -96,28 +93,17 @@ export function ProductsClient({
       }
       const qs = params.toString();
       const url = qs ? `/products?${qs}` : "/products";
-      if (replace) router.replace(url);
-      else router.push(url);
+      startTransition(() => {
+        if (replace) router.replace(url);
+        else router.push(url);
+      });
     },
     [searchParams, router]
   );
 
-  React.useEffect(() => {
-    const trimmed = searchInput.trim();
-    if (trimmed === lastPushedQueryRef.current) return;
-    const t = setTimeout(() => {
-      lastPushedQueryRef.current = trimmed;
-      updateParams({ q: trimmed || null, page: "1" }, true);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [searchInput, updateParams]);
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchInput.trim();
-    lastPushedQueryRef.current = trimmed;
-    updateParams({ q: trimmed || null, page: "1" });
-  };
+  const [searchInput, setSearchInput] = useLiveSearch(query, (q) =>
+    updateParams({ q: q || null, page: "1" }, true)
+  );
 
   const handleToggleActive = async (product: Product) => {
     const res = await toggleProductActive(product.id, !product.is_active);
@@ -154,23 +140,14 @@ export function ProductsClient({
     <div className="space-y-4">
       {/* Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <form
-          onSubmit={handleSearchSubmit}
-          className="flex flex-1 items-center gap-2 max-w-md"
-        >
-          <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search material no or description..."
-              data-page-search
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-          <Button type="submit" variant="secondary">
-            Search
-          </Button>
+        <div className="flex flex-1 items-center gap-2 max-w-md">
+          <SearchInput
+            className="flex-1"
+            placeholder="Search material no or description..."
+            value={searchInput}
+            onValueChange={setSearchInput}
+            pending={pending}
+          />
           <Select
             value={activeFilter}
             onValueChange={(val) =>
@@ -186,7 +163,7 @@ export function ProductsClient({
               <SelectItem value="false">Inactive</SelectItem>
             </SelectContent>
           </Select>
-        </form>
+        </div>
 
         <div className="flex items-center gap-2">
           <Button
@@ -329,12 +306,14 @@ export function ProductsClient({
         </div>
       </div>
 
-      <ProductFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        product={editingProduct}
-        onSaved={() => router.refresh()}
-      />
+      {formOpen && (
+        <ProductFormDialog
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          product={editingProduct}
+          onSaved={() => router.refresh()}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingProduct)}

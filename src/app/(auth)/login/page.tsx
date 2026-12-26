@@ -70,7 +70,7 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 autoComplete="email"
-                placeholder="admin@creativediesel.in"
+                placeholder="Enter email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

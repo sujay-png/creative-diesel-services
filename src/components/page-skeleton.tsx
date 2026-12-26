@@ -19,7 +19,7 @@ export function ListPageSkeleton({
       {chips && (
         <div className="flex flex-wrap gap-2">
           {["w-16", "w-24", "w-28", "w-28", "w-24"].map((w, i) => (
-            <Skeleton key={i} className={`h-8 rounded-full ${w}`} />
+            <Skeleton key={i} className={`h-8 rounded-md ${w}`} />
           ))}
         </div>
       )}

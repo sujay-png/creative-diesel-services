@@ -1,17 +1,16 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-export function sanitizeQtnFilename(qtnNo: string): string {
-  return qtnNo.replace(/[^a-zA-Z0-9_-]/g, "_");
-}
+import { ownSignaturePath, quotationPdfPath } from "@/lib/storage-paths";
+import type { CompanySettings } from "@/lib/types";
 
 export async function uploadQuotationPdf(
+  userId: string,
   qtnNo: string,
   buffer: Buffer
 ): Promise<string | null> {
   try {
     const admin = createAdminClient();
-    const path = `${sanitizeQtnFilename(qtnNo)}.pdf`;
+    const path = quotationPdfPath(userId, qtnNo);
     const { error } = await admin.storage
       .from("quotations")
       .upload(path, buffer, {
@@ -66,8 +65,9 @@ export function detectImageType(bytes: Uint8Array): "png" | "jpeg" | null {
 }
 
 export async function getSignatureDataUri(
-  signaturePath?: string | null
+  settings: Pick<CompanySettings, "id" | "user_id" | "signature_path">
 ): Promise<string | null> {
+  const signaturePath = ownSignaturePath(settings);
   if (!signaturePath) return null;
   try {
     const admin = createAdminClient();

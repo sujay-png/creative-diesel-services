@@ -39,13 +39,14 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
+  /* Corners stay between 8px and 10px everywhere. */
+  --radius-sm: calc(var(--radius) * 0.8);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
 }
 
 :root {
@@ -72,7 +73,7 @@
   --chart-3: #00b4d8;
   --chart-4: #f59e0b;
   --chart-5: #dc2626;
-  --radius: 0.625rem;
+  --radius: 0.625rem; /* 10px */
   --sidebar: #f5f8fc;
   --sidebar-foreground: #0b1324;
   --sidebar-primary: #023e8a;

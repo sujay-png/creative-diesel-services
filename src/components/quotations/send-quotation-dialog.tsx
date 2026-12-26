@@ -105,7 +105,7 @@ export function SendQuotationDialog({
               </Label>
             </div>
             <Input
-              placeholder="+919xxxxxxxxx"
+              placeholder="Enter WhatsApp number"
               value={whatsappPhone}
               onChange={(e) => setWhatsappPhone(e.target.value)}
               disabled={!sendWhatsApp}
@@ -125,7 +125,7 @@ export function SendQuotationDialog({
             </div>
             <Input
               type="email"
-              placeholder="customer@example.com"
+              placeholder="Enter email"
               value={emailAddress}
               onChange={(e) => setEmailAddress(e.target.value)}
               disabled={!sendEmail}

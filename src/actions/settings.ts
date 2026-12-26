@@ -31,7 +31,7 @@ export async function getSettingsBundle(): Promise<
   }
 
   const settings = settingsRes.data;
-  const signatureDataUri = await getSignatureDataUri(settings.signature_path);
+  const signatureDataUri = await getSignatureDataUri(settings);
 
   return {
     ok: true,
@@ -72,7 +72,7 @@ export async function updateCompanySettings(
       bank_details: input.bank_details,
       terms: input.terms.filter((t) => t.trim().length > 0),
       signatory_phone: input.signatory_phone?.trim() || null,
-      signature_path: input.signature_path || null,
+      // signature_path is set only by uploadSignatureImage, never from the browser
       reminder_whatsapp_numbers: normalizedNumbers,
       remind_customer_on_whatsapp: Boolean(input.remind_customer_on_whatsapp),
     })
@@ -134,8 +134,9 @@ export async function uploadSignatureImage(
   }
 
   const supabase = await createClient();
-  const { userId, error: settingsErr } = await getOrCreateCompanySettings(supabase);
-  if (settingsErr || !userId) {
+  const { data: settings, userId, error: settingsErr } =
+    await getOrCreateCompanySettings(supabase);
+  if (settingsErr || !settings || !userId) {
     return { ok: false, error: settingsErr ?? "Not authenticated" };
   }
 
@@ -159,11 +160,14 @@ export async function uploadSignatureImage(
     .from("branding")
     .remove([`${userId}/${ext === "png" ? "signature.jpg" : "signature.png"}`]);
 
-  await supabase
+  const { error: saveErr } = await supabase
     .from("company_settings")
     .update({ signature_path: path })
     .eq("user_id", userId);
+  if (saveErr) {
+    return { ok: false, error: saveErr.message };
+  }
 
-  const dataUri = await getSignatureDataUri(path);
+  const dataUri = await getSignatureDataUri({ ...settings, signature_path: path });
   return { ok: true, data: { path, dataUri, cleaned } };
 }

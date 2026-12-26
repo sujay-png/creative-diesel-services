@@ -8,9 +8,9 @@ import { QuotationPdf } from "@/components/pdf/QuotationPdf";
 import {
   getQuotationPdfSignedUrl,
   getSignatureDataUri,
-  sanitizeQtnFilename,
   uploadQuotationPdf,
 } from "@/lib/storage";
+import { sanitizeQtnFilename } from "@/lib/storage-paths";
 import { sendWhatsAppQuotation } from "@/lib/whatsapp";
 import { sendQuotationEmail } from "@/lib/email";
 import { formatINR } from "@/lib/format";
@@ -60,7 +60,7 @@ export async function sendQuotationAction(
     getOrCreateCompanySettings(supabase),
   ]);
 
-  if (qtnRes.error || !qtnRes.data || !settingsRes.data) {
+  if (qtnRes.error || !qtnRes.data || !settingsRes.data || !settingsRes.userId) {
     return { ok: false, error: "Quotation not found" };
   }
 
@@ -68,7 +68,7 @@ export async function sendQuotationAction(
   const items = (itemsRes.data ?? []) as QuotationItem[];
   const settings = settingsRes.data as CompanySettings;
 
-  const signatureDataUri = await getSignatureDataUri(settings.signature_path);
+  const signatureDataUri = await getSignatureDataUri(settings);
   const buffer = await renderToBuffer(
     React.createElement(QuotationPdf, {
       quotation,
@@ -78,7 +78,7 @@ export async function sendQuotationAction(
     }) as unknown as React.ReactElement<DocumentProps>
   );
 
-  const pdfPath = await uploadQuotationPdf(quotation.qtn_no, buffer);
+  const pdfPath = await uploadQuotationPdf(settingsRes.userId, quotation.qtn_no, buffer);
   const filename = `${sanitizeQtnFilename(quotation.qtn_no)}.pdf`;
   const grandTotalText = formatINR(quotation.grand_total);
   const results: SendChannelResult[] = [];

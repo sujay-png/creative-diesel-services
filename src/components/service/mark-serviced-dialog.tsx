@@ -151,7 +151,7 @@ export function MarkServicedDialog({
               <Textarea
                 id="notes"
                 rows={3}
-                placeholder="Parts replaced, oil quantity, observations..."
+                placeholder="Notes (optional)"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />

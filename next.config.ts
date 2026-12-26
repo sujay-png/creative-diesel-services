@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Reopening a tab within a minute is instant. Saving, editing or deleting
+    // anything clears this (revalidatePath in the actions), so it isn't stale.
+    staleTimes: { dynamic: 60 },
     // Signature photos from phones are a few MB (default limit is 1 MB).
     serverActions: { bodySizeLimit: "10mb" },
   },

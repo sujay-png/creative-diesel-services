@@ -131,7 +131,7 @@ export function ProductFormDialog({
                 <Label htmlFor="material_no">Material No *</Label>
                 <Input
                   id="material_no"
-                  placeholder="006002508F1-PB"
+                  placeholder="Enter material no."
                   {...form.register("material_no")}
                 />
                 {form.formState.errors.material_no && (
@@ -145,7 +145,7 @@ export function ProductFormDialog({
                 <Label htmlFor="hsn">HSN Code</Label>
                 <Input
                   id="hsn"
-                  placeholder="84212300"
+                  placeholder="Enter HSN"
                   {...form.register("hsn")}
                 />
               </div>
@@ -155,7 +155,7 @@ export function ProductFormDialog({
               <Label htmlFor="description">Description *</Label>
               <Input
                 id="description"
-                placeholder="ENGINE OIL FILTER"
+                placeholder="Enter description"
                 {...form.register("description")}
               />
               {form.formState.errors.description && (
@@ -240,7 +240,7 @@ export function ProductFormDialog({
 
               <div className="space-y-1.5">
                 <Label htmlFor="unit">Unit</Label>
-                <Input id="unit" placeholder="NOS" {...form.register("unit")} />
+                <Input id="unit" placeholder="Blank = NOS" {...form.register("unit")} />
               </div>
             </div>
 

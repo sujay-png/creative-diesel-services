@@ -211,7 +211,7 @@ export function ServiceClient({
 
       worksheet.eachRow((row, rowNumber) => {
         if (rowNumber === 1) return;
-        row.eachCell((cell) => {
+        row.eachCell({ includeEmpty: true }, (cell) => {
           cell.font = { size: 11 };
           cell.alignment = { vertical: "middle" };
           cell.border = thinBorder;

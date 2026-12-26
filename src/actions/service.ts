@@ -30,6 +30,16 @@ export async function markAsServiced(
   const { customer_id, service_date, service_type, notes, next_service_date } =
     parsed.data;
 
+  // Only the user's own customers are visible here, so this is the ownership check.
+  const { data: customer } = await supabase
+    .from("customers")
+    .select("id")
+    .eq("id", customer_id)
+    .maybeSingle();
+  if (!customer) {
+    return { ok: false, error: "Customer not found" };
+  }
+
   const { error: logErr } = await supabase.from("service_logs").insert({
     customer_id,
     service_date,
