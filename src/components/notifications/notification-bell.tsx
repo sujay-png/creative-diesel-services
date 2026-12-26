@@ -132,14 +132,14 @@ export function NotificationBell({
                   onClick={() => handleClickItem(item)}
                   className={cn(
                     "w-full text-left px-3 py-2.5 text-xs hover:bg-accent transition-colors",
-                    !item.read_at && "bg-primary/5"
+                    !item.read_at && "bg-primary/5 dark:bg-primary/20"
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span
                       className={cn(
                         "font-medium",
-                        !item.read_at && "text-primary"
+                        !item.read_at && "text-primary dark:text-ring"
                       )}
                     >
                       {item.title}

@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { GlobalShortcuts } from "@/components/global-shortcuts";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -235,6 +236,7 @@ export function DashboardShell({
             </div>
 
             <div className="flex items-center gap-2">
+              <ThemeToggle />
               {notificationBell ?? (
                 <Button
                   variant="ghost"
