@@ -74,6 +74,18 @@ export async function GET(request: Request) {
     return null;
   }
 
+  async function findUnsentReminder(customer: Customer) {
+    const { data } = await admin
+      .from("notifications")
+      .select("id")
+      .eq("customer_id", customer.id)
+      .eq("kind", "service_due_15")
+      .eq("due_date", customer.next_service_date!)
+      .in("whatsapp_status", ["skipped", "not_configured", "failed"])
+      .maybeSingle();
+    return (data?.id as string | undefined) ?? null;
+  }
+
   for (const customer of customers) {
     const dueDate = customer.next_service_date!;
     const days = differenceInCalendarDays(parseISO(dueDate), parseISO(today));
@@ -87,10 +99,14 @@ export async function GET(request: Request) {
         `Engine ${customer.engine_serial_no} (${customer.site_location || "No site"}) due on ${dueFormatted}`
       );
 
+      // Also retry a reminder that failed or wasn't set up on an earlier day.
+      const notificationId =
+        insertedId ?? (await findUnsentReminder(customer));
+
       const settings = customer.user_id
         ? settingsByUser.get(customer.user_id) ?? null
         : null;
-      if (insertedId && settings) {
+      if (notificationId && settings) {
         const recipients = [...(settings.reminder_whatsapp_numbers ?? [])];
         if (
           settings.remind_customer_on_whatsapp &&
@@ -131,7 +147,7 @@ export async function GET(request: Request) {
         await admin
           .from("notifications")
           .update({ whatsapp_status: waStatus })
-          .eq("id", insertedId);
+          .eq("id", notificationId);
       }
     }
 

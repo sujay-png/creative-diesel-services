@@ -2,6 +2,7 @@
 
 import React from "react";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
 import { QuotationPdf } from "@/components/pdf/QuotationPdf";
@@ -13,7 +14,13 @@ import {
 import { sanitizeQtnFilename } from "@/lib/storage-paths";
 import { sendWhatsAppQuotation } from "@/lib/whatsapp";
 import { sendQuotationEmail } from "@/lib/email";
-import { formatINR } from "@/lib/format";
+import type { WarrantyType } from "@/lib/message-templates";
+import {
+  MAX_RECIPIENTS,
+  cleanRecipients,
+  normalizeEmail,
+  normalizePhone,
+} from "@/lib/recipients";
 import { getOrCreateCompanySettings } from "@/lib/company-settings";
 import type {
   ActionResult,
@@ -22,26 +29,46 @@ import type {
   QuotationItem,
 } from "@/lib/types";
 
+const sendQuotationSchema = z.object({
+  quotationId: z.string().uuid(),
+  warranty: z.enum(["under_warranty", "out_of_warranty"], {
+    error: "Choose under warranty or out of warranty",
+  }),
+  phones: z.array(z.string()).max(MAX_RECIPIENTS, `At most ${MAX_RECIPIENTS} numbers`),
+  emails: z.array(z.string()).max(MAX_RECIPIENTS, `At most ${MAX_RECIPIENTS} emails`),
+});
+
 export interface SendQuotationInput {
   quotationId: string;
-  sendWhatsApp: boolean;
-  whatsappPhone: string;
-  sendEmail: boolean;
-  emailAddress: string;
+  warranty: WarrantyType;
+  /** Empty means: don't send on this channel. */
+  phones: string[];
+  emails: string[];
 }
 
-export interface SendChannelResult {
+export interface SendResult {
   channel: "whatsapp" | "email";
+  recipient: string;
   ok: boolean;
-  notConfigured?: boolean;
   error?: string;
 }
 
 export async function sendQuotationAction(
   input: SendQuotationInput
-): Promise<ActionResult<{ results: SendChannelResult[] }>> {
-  if (!input.sendWhatsApp && !input.sendEmail) {
-    return { ok: false, error: "Select at least one channel" };
+): Promise<ActionResult<{ results: SendResult[] }>> {
+  const parsed = sendQuotationSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid details" };
+  }
+  const { quotationId, warranty } = parsed.data;
+  const phones = cleanRecipients(parsed.data.phones, normalizePhone);
+  const emails = cleanRecipients(parsed.data.emails, normalizeEmail);
+  const invalid = [...phones.invalid, ...emails.invalid];
+  if (invalid.length > 0) {
+    return { ok: false, error: `Please check: ${invalid.join(", ")}` };
+  }
+  if (phones.valid.length + emails.valid.length === 0) {
+    return { ok: false, error: "Add at least one number or email" };
   }
 
   const supabase = await createClient();
@@ -50,12 +77,12 @@ export async function sendQuotationAction(
     supabase
       .from("quotations")
       .select("*")
-      .eq("id", input.quotationId)
+      .eq("id", quotationId)
       .single(),
     supabase
       .from("quotation_items")
       .select("*")
-      .eq("quotation_id", input.quotationId)
+      .eq("quotation_id", quotationId)
       .order("sr_no", { ascending: true }),
     getOrCreateCompanySettings(supabase),
   ]);
@@ -80,88 +107,67 @@ export async function sendQuotationAction(
 
   const pdfPath = await uploadQuotationPdf(settingsRes.userId, quotation.qtn_no, buffer);
   const filename = `${sanitizeQtnFilename(quotation.qtn_no)}.pdf`;
-  const grandTotalText = formatINR(quotation.grand_total);
-  const results: SendChannelResult[] = [];
 
-  if (input.sendWhatsApp) {
-    const phone = input.whatsappPhone.trim();
-    if (!phone) {
-      results.push({
-        channel: "whatsapp",
-        ok: false,
-        error: "WhatsApp number is empty",
-      });
-    } else {
-      const signedUrl = pdfPath
-        ? await getQuotationPdfSignedUrl(pdfPath)
-        : null;
-      const waRes = signedUrl
-        ? await sendWhatsAppQuotation({
-            to: phone,
-            documentUrl: signedUrl,
-            filename,
-            customerName: quotation.customer_snapshot.name,
-            qtnNo: quotation.qtn_no,
-            grandTotal: grandTotalText,
-          })
-        : {
-            ok: false,
-            error: "Could not create signed PDF URL for WhatsApp",
-          };
+  // One message per recipient: nobody sees the others, and each gets a result.
+  const signedUrl =
+    phones.valid.length > 0 && pdfPath ? await getQuotationPdfSignedUrl(pdfPath) : null;
 
-      await supabase.from("quotation_sends").insert({
-        quotation_id: quotation.id,
-        channel: "whatsapp",
-        recipient: phone,
-        status: waRes.ok ? "sent" : "failed",
-        provider_id: waRes.providerId ?? null,
-        error: waRes.error ?? null,
-      });
+  const sendAllWhatsApp = () =>
+    Promise.all(
+      phones.valid.map(async (to) => ({
+        channel: "whatsapp" as const,
+        recipient: to,
+        ...(signedUrl
+          ? await sendWhatsAppQuotation({
+              to,
+              warranty,
+              customerName: quotation.customer_snapshot.name,
+              qtnNo: quotation.qtn_no,
+              documentUrl: signedUrl,
+              filename,
+            })
+          : { ok: false, error: "Could not store the PDF for WhatsApp" }),
+      }))
+    );
 
-      results.push({
-        channel: "whatsapp",
-        ok: waRes.ok,
-        notConfigured: waRes.notConfigured,
-        error: waRes.error,
-      });
-    }
-  }
-
-  if (input.sendEmail) {
-    const email = input.emailAddress.trim();
-    if (!email) {
-      results.push({
-        channel: "email",
-        ok: false,
-        error: "Email address is empty",
-      });
-    } else {
-      const emailRes = await sendQuotationEmail({
-        to: email,
-        qtnNo: quotation.qtn_no,
+  // One after another: Resend limits how many emails go out per second.
+  const sendAllEmails = async () => {
+    const out = [];
+    for (const to of emails.valid) {
+      const res = await sendQuotationEmail({
+        to,
+        replyTo: settings.email,
+        warranty,
         customerName: quotation.customer_snapshot.name,
-        grandTotal: grandTotalText,
+        qtnNo: quotation.qtn_no,
         filename,
         pdfBuffer: buffer,
       });
-
-      await supabase.from("quotation_sends").insert({
-        quotation_id: quotation.id,
-        channel: "email",
-        recipient: email,
-        status: emailRes.ok ? "sent" : "failed",
-        provider_id: emailRes.providerId ?? null,
-        error: emailRes.error ?? null,
-      });
-
-      results.push({
-        channel: "email",
-        ok: emailRes.ok,
-        notConfigured: emailRes.notConfigured,
-        error: emailRes.error,
-      });
+      out.push({ channel: "email" as const, recipient: to, ...res });
     }
-  }
+    return out;
+  };
+
+  const sent = (await Promise.all([sendAllWhatsApp(), sendAllEmails()])).flat();
+
+  const { error: logErr } = await supabase.from("quotation_sends").insert(
+    sent.map((r) => ({
+      quotation_id: quotation.id,
+      channel: r.channel,
+      recipient: r.recipient,
+      status: r.ok ? "sent" : "failed",
+      provider_id: "providerId" in r ? r.providerId ?? null : null,
+      error: r.error ?? null,
+    }))
+  );
+  if (logErr) console.error("Saving send history failed:", logErr.message);
+
+  const results: SendResult[] = sent.map(({ channel, recipient, ok, error }) => ({
+    channel,
+    recipient,
+    ok,
+    error,
+  }));
 
   const anySuccess = results.some((r) => r.ok);
   await supabase

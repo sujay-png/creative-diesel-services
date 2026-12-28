@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OFFICE_COPY, QUOTATION_MESSAGES, quotationMessage } from "../src/lib/message-templates";
+import { cleanRecipients, normalizeEmail, normalizePhone } from "../src/lib/recipients";
+
+vi.mock("server-only", () => ({}));
+const { sendWhatsAppQuotation } = await import("../src/lib/whatsapp");
+
+describe("recipients", () => {
+  it("pre-fills client and office without repeats", () => {
+    expect(cleanRecipients(["98765 43210", OFFICE_COPY.phone], normalizePhone).valid).toEqual([
+      "+919876543210",
+      "+919742294150",
+    ]);
+    expect(cleanRecipients(["09742294150", null, OFFICE_COPY.phone], normalizePhone).valid).toEqual([
+      "+919742294150",
+    ]);
+    expect(cleanRecipients(["CreativeDiesel@Gmail.com", OFFICE_COPY.email], normalizeEmail).valid).toEqual([
+      "creativediesel@gmail.com",
+    ]);
+  });
+  it("reports what it can't read", () => {
+    expect(cleanRecipients(["12345", "+971501234567"], normalizePhone)).toEqual({
+      valid: ["+971501234567"],
+      invalid: ["12345"],
+    });
+    expect(normalizeEmail("a@b")).toBeNull();
+    expect(normalizeEmail("a@b.com, c@d.com")).toBeNull();
+  });
+});
+
+describe("message templates fit Meta's rules", () => {
+  it.each(Object.values(QUOTATION_MESSAGES))("$whatsappTemplate", (m) => {
+    expect(m.whatsappTemplate).toMatch(/^[a-z0-9_]+$/);
+    expect(m.body.length).toBeLessThanOrEqual(1024 - 60);
+    expect(m.body.match(/\{\{\d\}\}/g)).toEqual(["{{1}}", "{{2}}"]);
+    expect(m.body).not.toMatch(/\n{3,}|\t| {5,}/);
+  });
+});
+
+describe("greeting", () => {
+  it("uses the client's name, with a fallback", () => {
+    expect(quotationMessage("out_of_warranty", "A $& Co", "Q1")).toMatch(/^Dear A \$& Co,\n/);
+    expect(quotationMessage("under_warranty", " ", "Q1")).toMatch(/^Dear Sir\/Madam,/);
+  });
+});
+
+describe("sendWhatsAppQuotation", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("WHATSAPP_PHONE_NUMBER_ID", "1");
+    vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "t");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+  const send = (to: string) =>
+    sendWhatsAppQuotation({ to, warranty: "under_warranty", customerName: "  Ravi\n Traders ", qtnNo: "CDSC:005/26-27", documentUrl: "https://x/q.pdf", filename: "q.pdf" });
+
+  it("adds the country code and uses the chosen template with the PDF", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ messages: [{ id: "m1" }] })));
+    expect(await send("9742294150")).toEqual({ ok: true, providerId: "m1" });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.to).toBe("919742294150");
+    expect(body.template.name).toBe("quotation_under_warranty");
+    expect(body.template.components).toHaveLength(2);
+    expect(body.template.components[1].parameters).toEqual([
+      { type: "text", text: "Ravi Traders" },
+      { type: "text", text: "CDSC:005/26-27" },
+    ]);
+    expect(body.template.components[0].parameters[0].document).toEqual({ link: "https://x/q.pdf", filename: "q.pdf" });
+  });
+  it("explains an unapproved template and never calls Meta for a bad number", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: 132001, message: "x" } }), { status: 404 }));
+    expect((await send("9742294150")).error).toMatch(/isn't approved/);
+    fetchMock.mockClear();
+    expect((await send("123")).ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,11 @@
 import "server-only";
+import {
+  QUOTATION_MESSAGES,
+  SERVICE_REMINDER,
+  greetingName,
+  type WarrantyType,
+} from "@/lib/message-templates";
+import { normalizePhone } from "@/lib/recipients";
 
 export interface WhatsAppResult {
   ok: boolean;
@@ -7,86 +14,66 @@ export interface WhatsAppResult {
   error?: string;
 }
 
-function getWhatsAppConfig() {
+/** Meta error codes the office can act on, in plain words. */
+const FRIENDLY_ERRORS: Record<number, string> = {
+  190: "The WhatsApp access token is invalid or expired",
+  131026: "This number can't receive WhatsApp messages",
+  131042: "Add a payment method in Meta WhatsApp Manager",
+  132001: "This message template isn't approved by Meta yet",
+  132015: "Meta has paused this message template",
+  132016: "Meta has disabled this message template",
+};
+
+async function sendTemplate(
+  to: string,
+  templateName: string,
+  components: object[]
+): Promise<WhatsAppResult> {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
   const apiVersion = process.env.WHATSAPP_API_VERSION || "v21.0";
   if (!phoneNumberId || !accessToken) {
-    return null;
-  }
-  return { phoneNumberId, accessToken, apiVersion };
-}
-
-function formatToWaNumber(phone: string): string {
-  return phone.replace(/\D/g, "");
-}
-
-export async function sendWhatsAppQuotation(opts: {
-  to: string;
-  documentUrl: string;
-  filename: string;
-  customerName: string;
-  qtnNo: string;
-  grandTotal: string;
-}): Promise<WhatsAppResult> {
-  const cfg = getWhatsAppConfig();
-  const templateName = process.env.WHATSAPP_TEMPLATE_QUOTATION;
-
-  if (!cfg || !templateName) {
     return { ok: false, notConfigured: true, error: "WhatsApp not configured" };
+  }
+
+  // Meta needs the country code: 9742294150 must go out as 919742294150.
+  const phone = normalizePhone(to);
+  if (!phone) {
+    return { ok: false, error: "Not a valid phone number" };
   }
 
   try {
     const res = await fetch(
-      `https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`,
+      `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`,
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${cfg.accessToken}`,
+          Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           messaging_product: "whatsapp",
-          to: formatToWaNumber(opts.to),
+          to: phone.slice(1),
           type: "template",
           template: {
             name: templateName,
-            language: { code: "en" },
-            components: [
-              {
-                type: "header",
-                parameters: [
-                  {
-                    type: "document",
-                    document: {
-                      link: opts.documentUrl,
-                      filename: opts.filename,
-                    },
-                  },
-                ],
-              },
-              {
-                type: "body",
-                parameters: [
-                  { type: "text", text: opts.customerName },
-                  { type: "text", text: opts.qtnNo },
-                  { type: "text", text: opts.grandTotal },
-                ],
-              },
-            ],
+            language: { code: process.env.WHATSAPP_TEMPLATE_LANGUAGE || "en" },
+            components,
           },
         }),
+        signal: AbortSignal.timeout(20_000),
       }
     );
 
     const json = await res.json();
     if (!res.ok) {
+      const { code, message } = json?.error ?? {};
+      console.error("WhatsApp send failed:", templateName, code, message);
       return {
         ok: false,
-        error: json?.error?.message ?? `WhatsApp API error (${res.status})`,
+        error: FRIENDLY_ERRORS[code] ?? message ?? `WhatsApp API error (${res.status})`,
       };
     }
-
     return { ok: true, providerId: json?.messages?.[0]?.id };
   } catch (err) {
     return {
@@ -96,65 +83,55 @@ export async function sendWhatsAppQuotation(opts: {
   }
 }
 
-export async function sendWhatsAppServiceReminder(opts: {
+/** Quotation PDF with the approved under- or out-of-warranty message. */
+export function sendWhatsAppQuotation(opts: {
+  to: string;
+  warranty: WarrantyType;
+  customerName: string;
+  qtnNo: string;
+  documentUrl: string;
+  filename: string;
+}): Promise<WhatsAppResult> {
+  return sendTemplate(opts.to, QUOTATION_MESSAGES[opts.warranty].whatsappTemplate, [
+    {
+      type: "header",
+      parameters: [
+        {
+          type: "document",
+          document: { link: opts.documentUrl, filename: opts.filename },
+        },
+      ],
+    },
+    {
+      type: "body",
+      parameters: [greetingName(opts.customerName), opts.qtnNo].map((text) => ({
+        type: "text",
+        text,
+      })),
+    },
+  ]);
+}
+
+export function sendWhatsAppServiceReminder(opts: {
   to: string;
   customerName: string;
   engineSerialNo: string;
   siteLocation: string;
   dueDate: string;
 }): Promise<WhatsAppResult> {
-  const cfg = getWhatsAppConfig();
-  const templateName = process.env.WHATSAPP_TEMPLATE_SERVICE_REMINDER;
-
-  if (!cfg || !templateName) {
-    return { ok: false, notConfigured: true, error: "WhatsApp not configured" };
-  }
-
-  try {
-    const res = await fetch(
-      `https://graph.facebook.com/${cfg.apiVersion}/${cfg.phoneNumberId}/messages`,
+  return sendTemplate(
+    opts.to,
+    process.env.WHATSAPP_TEMPLATE_SERVICE_REMINDER || SERVICE_REMINDER.whatsappTemplate,
+    [
       {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${cfg.accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: formatToWaNumber(opts.to),
-          type: "template",
-          template: {
-            name: templateName,
-            language: { code: "en" },
-            components: [
-              {
-                type: "body",
-                parameters: [
-                  { type: "text", text: opts.customerName },
-                  { type: "text", text: opts.engineSerialNo },
-                  { type: "text", text: opts.siteLocation || "-" },
-                  { type: "text", text: opts.dueDate },
-                ],
-              },
-            ],
-          },
-        }),
-      }
-    );
-
-    const json = await res.json();
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: json?.error?.message ?? `WhatsApp API error (${res.status})`,
-      };
-    }
-
-    return { ok: true, providerId: json?.messages?.[0]?.id };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "WhatsApp request failed",
-    };
-  }
+        type: "body",
+        parameters: [
+          opts.customerName,
+          opts.engineSerialNo,
+          opts.siteLocation || "-",
+          opts.dueDate,
+        ].map((text) => ({ type: "text", text })),
+      },
+    ]
+  );
 }

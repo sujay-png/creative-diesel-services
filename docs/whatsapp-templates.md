@@ -1,33 +1,14 @@
-# Meta WhatsApp Cloud API Templates
+# WhatsApp templates
 
-Submit these two templates in your **Meta WhatsApp Manager** before enabling WhatsApp sending in production. Once approved, set their exact names in `.env` / Vercel Environment Variables.
+The message text lives in `src/lib/message-templates.ts`. Meta must approve each template before it can be sent.
 
----
+| Template | Used for | Header | Variables |
+|---|---|---|---|
+| `quotation_under_warranty` | Send Quotation → Under warranty | Document (PDF) | client's name, quotation no. |
+| `quotation_out_of_warranty` | Send Quotation → Out of warranty | Document (PDF) | client's name, quotation no. |
+| `service_due_reminder` | Daily reminder, 15 days before service | none | customer, engine no., site, due date |
 
-## 1. Service Due Reminder (`WHATSAPP_TEMPLATE_SERVICE_REMINDER`)
+Set `WHATSAPP_BUSINESS_ACCOUNT_ID` in `.env`, then:
 
-- **Category:** Utility
-- **Language:** English (`en`)
-- **Header:** None
-- **Body:**
-  > Reminder: Generator/Engine service is due for *{{1}}* (Engine Serial No: *{{2}}*, Site: *{{3}}*) on *{{4}}*. Please schedule the service at your earliest convenience. – Creative Diesel Services and Consultancy
-- **Variables:**
-  - `{{1}}` — Customer Name
-  - `{{2}}` — Engine Serial No.
-  - `{{3}}` — Site Location
-  - `{{4}}` — Due Date (`dd-MMM-yyyy`)
-
----
-
-## 2. Quotation Document (`WHATSAPP_TEMPLATE_QUOTATION`)
-
-- **Category:** Utility
-- **Language:** English (`en`)
-- **Header:** **Document** (PDF)
-- **Body:**
-  > Dear {{1}}, please find attached quotation *{{2}}* for *{{3}}* from Creative Diesel Services and Consultancy. Thank you for your business.
-- **Variables:**
-  - Header document — Signed PDF URL + filename
-  - `{{1}}` — Customer Name
-  - `{{2}}` — Quotation Number (e.g. `CDSC:001/26-27`)
-  - `{{3}}` — Grand Total (e.g. `₹9,429.00`)
+- `npm run whatsapp:templates` shows which are approved
+- `npm run whatsapp:templates -- submit` submits missing ones and edits changed ones (Meta allows about one edit a day; category Utility, language `en`)
