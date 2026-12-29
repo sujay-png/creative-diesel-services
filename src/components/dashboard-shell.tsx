@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { GlobalShortcuts } from "@/components/global-shortcuts";
+import { InstallAppButton } from "@/components/install-app-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -127,6 +128,7 @@ export function DashboardShell({
 
   const renderFooter = (isMobile = false) => (
     <div className="border-t border-sidebar-border p-2 space-y-1">
+      <InstallAppButton iconOnly={collapsed && !isMobile} />
       {(!collapsed || isMobile) && userEmail ? (
         <div className="truncate px-3 py-1 text-xs text-muted-foreground">
           {userEmail}
