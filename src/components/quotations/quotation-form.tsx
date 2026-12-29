@@ -877,7 +877,7 @@ export function QuotationForm({
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <Table>
+            <Table className="stack-form">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">#</TableHead>
@@ -903,10 +903,10 @@ export function QuotationForm({
 
                   return (
                     <TableRow key={item.key}>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell data-label="Item" className="text-xs text-muted-foreground">
                         {idx + 1}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Material No">
                         <div className="flex items-center gap-1">
                           <Input
                             data-material-key={item.key}
@@ -993,7 +993,7 @@ export function QuotationForm({
                           </Popover>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Description">
                         <Input
                           data-description-key={item.key}
                           value={item.description}
@@ -1005,7 +1005,7 @@ export function QuotationForm({
                           className="h-8 text-xs"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="HSN">
                         <Input
                           value={item.hsn}
                           onChange={(e) =>
@@ -1014,7 +1014,7 @@ export function QuotationForm({
                           className="h-8 font-mono text-xs"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Qty">
                         <Input
                           data-qty-key={item.key}
                           type="number"
@@ -1036,7 +1036,7 @@ export function QuotationForm({
                           className="h-8 text-xs"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="GST%">
                         <Input
                           type="number"
                           step="0.01"
@@ -1051,7 +1051,7 @@ export function QuotationForm({
                           className="h-8 text-xs"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Rate">
                         <Input
                           type="number"
                           step="0.01"
@@ -1065,7 +1065,7 @@ export function QuotationForm({
                           className="h-8 text-xs"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Incl.">
                         <Switch
                           checked={item.rate_includes_gst}
                           onCheckedChange={(val) =>
@@ -1073,13 +1073,13 @@ export function QuotationForm({
                           }
                         />
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
+                      <TableCell data-label="Taxable" className="text-right font-mono text-xs">
                         {formatNumberIN(calc?.taxable_value ?? 0)}
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
+                      <TableCell data-label="Tax" className="text-right font-mono text-xs">
                         {formatNumberIN(rowTax)}
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell data-actions className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-0.5">
                           <Button
                             type="button"

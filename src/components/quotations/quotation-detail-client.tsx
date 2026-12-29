@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  FileText,
   Pencil,
   Printer,
   Send,
@@ -76,18 +77,23 @@ export function QuotationDetailClient({
     }
   }, [pdfUrl]);
 
+  // Phones can't show a PDF inside a page, so the preview is hidden there.
+  const previewHidden = () => iframeRef.current?.offsetParent === null;
+
   const printPdf = React.useCallback(() => {
-    if (pdfLoaded.current) {
+    if (previewHidden()) {
+      window.open(pdfUrl, "_blank", "noopener");
+    } else if (pdfLoaded.current) {
       printNow();
     } else {
       printPending.current = true;
       toast.info("Preparing PDF for printing...");
     }
-  }, [printNow]);
+  }, [pdfUrl, printNow]);
 
   const handlePdfLoad = () => {
     pdfLoaded.current = true;
-    if (printPending.current) {
+    if (printPending.current && !previewHidden()) {
       printPending.current = false;
       // Give the PDF viewer a moment to render before opening the dialog.
       setTimeout(printNow, 400);
@@ -171,7 +177,13 @@ export function QuotationDetailClient({
       </div>
 
       {/* Embedded PDF Preview */}
-      <Card>
+      <Button variant="outline" className="h-11 w-full md:hidden" asChild>
+        <a href={pdfUrl} target="_blank" rel="noopener">
+          <FileText className="mr-2 h-4 w-4" />
+          Open PDF
+        </a>
+      </Button>
+      <Card className="hidden md:flex">
         <CardContent className="p-0 overflow-hidden rounded-lg">
           <iframe
             ref={iframeRef}

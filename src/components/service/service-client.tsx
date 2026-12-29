@@ -329,7 +329,7 @@ export function ServiceClient({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Due Date</TableHead>
@@ -344,10 +344,10 @@ export function ServiceClient({
                 <TableBody>
                   {filtered.map(({ customer, meta }) => (
                     <TableRow key={customer.id}>
-                      <TableCell className="whitespace-nowrap font-medium">
+                      <TableCell data-label="Due Date" className="whitespace-nowrap font-medium">
                         {formatDateDisplay(customer.next_service_date)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Status">
                         <Badge
                           variant="outline"
                           className={cn("whitespace-nowrap", meta.badgeClass)}
@@ -355,19 +355,19 @@ export function ServiceClient({
                           {meta.label}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-w-xs truncate font-medium">
+                      <TableCell data-title className="max-w-xs truncate font-medium">
                         {customer.name}
                       </TableCell>
-                      <TableCell className="font-mono text-xs whitespace-nowrap">
+                      <TableCell data-label="Engine Serial No." className="font-mono text-xs whitespace-nowrap">
                         {customer.engine_serial_no}
                       </TableCell>
-                      <TableCell className="text-xs max-w-[160px] truncate">
+                      <TableCell data-label="Site Location" className="text-xs max-w-[160px] truncate">
                         {customer.site_location || "—"}
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
+                      <TableCell data-label="Contact" className="text-xs whitespace-nowrap">
                         {customer.contact_number || "—"}
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell data-actions className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button
                             size="sm"

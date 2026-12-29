@@ -195,7 +195,7 @@ export function CustomersClient({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -211,30 +211,30 @@ export function CustomersClient({
                 <TableBody>
                   {shown.map((c) => (
                     <TableRow key={c.id}>
-                      <TableCell className="font-medium max-w-xs truncate">
+                      <TableCell data-title className="font-medium max-w-xs truncate">
                         {c.name}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Type">
                         <Badge variant="outline" className="capitalize">
                           {c.customer_type}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-xs whitespace-nowrap">
+                      <TableCell data-label="Engine Serial No." className="font-mono text-xs whitespace-nowrap">
                         {c.engine_serial_no}
                       </TableCell>
-                      <TableCell className="text-xs">
+                      <TableCell data-label="Model" className="text-xs">
                         {c.engine_model || "—"}
                       </TableCell>
-                      <TableCell className="text-xs max-w-[160px] truncate">
+                      <TableCell data-label="Site Location" className="text-xs max-w-[160px] truncate">
                         {c.site_location || "—"}
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
+                      <TableCell data-label="Contact" className="text-xs whitespace-nowrap">
                         {c.contact_number || c.contact_person || "—"}
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
+                      <TableCell data-label="Next Service" className="text-xs whitespace-nowrap">
                         {formatDateDisplay(c.next_service_date)}
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell data-actions className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button
                             variant="ghost"

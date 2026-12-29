@@ -192,7 +192,7 @@ export function ProductsClient({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Material No</TableHead>
@@ -209,35 +209,35 @@ export function ProductsClient({
                 <TableBody>
                   {products.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="font-mono text-xs font-medium whitespace-nowrap">
+                      <TableCell data-label="Material No" className="font-mono text-xs font-medium whitespace-nowrap">
                         {p.material_no}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate">
+                      <TableCell data-title className="max-w-xs truncate">
                         {p.description}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell data-label="HSN" className="font-mono text-xs">
                         {p.hsn || "—"}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell data-label="GST %" className="text-right">
                         {Number(p.gst_rate)}%
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell data-label="Rate" className="text-right whitespace-nowrap">
                         {formatINR(p.rate)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Incl. GST?">
                         <Badge variant="outline">
                           {p.rate_includes_gst ? "Yes" : "No"}
                         </Badge>
                       </TableCell>
-                      <TableCell>{p.unit || "NOS"}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Unit">{p.unit || "NOS"}</TableCell>
+                      <TableCell data-label="Status">
                         <Badge
                           variant={p.is_active ? "default" : "secondary"}
                         >
                           {p.is_active ? "Active" : "Inactive"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell data-actions className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button
                             variant="ghost"

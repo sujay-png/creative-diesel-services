@@ -176,7 +176,7 @@ export function QuotationsClient({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="stack-table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>QTN No.</TableHead>
@@ -192,7 +192,7 @@ export function QuotationsClient({
                 <TableBody>
                   {quotations.map((q) => (
                     <TableRow key={q.id}>
-                      <TableCell className="font-mono text-xs font-medium whitespace-nowrap">
+                      <TableCell data-title className="font-mono text-xs font-medium whitespace-nowrap">
                         <Link
                           href={`/quotations/${q.id}`}
                           className="hover:underline"
@@ -200,20 +200,20 @@ export function QuotationsClient({
                           {q.qtn_no}
                         </Link>
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
+                      <TableCell data-label="Date" className="text-xs whitespace-nowrap">
                         {formatDateDisplay(q.qtn_date)}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate font-medium">
+                      <TableCell data-label="Customer" className="max-w-xs truncate font-medium">
                         {q.customer_snapshot?.name ?? "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs whitespace-nowrap">
+                      <TableCell data-label="Engine No." className="font-mono text-xs whitespace-nowrap">
                         {q.customer_snapshot?.engine_serial_no ?? "—"}
                       </TableCell>
-                      <TableCell className="text-xs">{q.service_type}</TableCell>
-                      <TableCell className="text-right font-mono text-xs font-medium whitespace-nowrap">
+                      <TableCell data-label="Service Type" className="text-xs">{q.service_type}</TableCell>
+                      <TableCell data-label="Grand Total" className="text-right font-mono text-xs font-medium whitespace-nowrap">
                         {formatINR(q.grand_total)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Status">
                         <Badge
                           variant={
                             q.status === "sent" ? "default" : "secondary"
@@ -223,7 +223,7 @@ export function QuotationsClient({
                           {q.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right whitespace-nowrap">
+                      <TableCell data-actions className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button variant="ghost" size="icon" asChild>
                             <Link href={`/quotations/${q.id}`} title="View">
