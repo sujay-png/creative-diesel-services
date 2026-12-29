@@ -11,6 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { PushToggle } from "@/components/notifications/push-toggle";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -161,6 +162,7 @@ export function NotificationBell({
             </div>
           )}
         </ScrollArea>
+        <PushToggle />
       </PopoverContent>
     </Popover>
   );

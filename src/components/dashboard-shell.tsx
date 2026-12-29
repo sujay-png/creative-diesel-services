@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 import { GlobalShortcuts } from "@/components/global-shortcuts";
 import { InstallAppButton } from "@/components/install-app-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { disablePush } from "@/lib/push/browser";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -79,6 +80,8 @@ export function DashboardShell({
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
+      // While still signed in, so the next person here doesn't get these alerts.
+      await disablePush();
       const supabase = createClient();
       await supabase.auth.signOut();
       router.push("/login");

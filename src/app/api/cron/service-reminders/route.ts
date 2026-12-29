@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { differenceInCalendarDays, parseISO } from "date-fns";
+import { sendPush } from "@/lib/push/send";
+import { buildServicePushes, type ServiceAlert } from "@/lib/push/service-alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDateIST, todayIST } from "@/lib/fy";
 import { sendWhatsAppServiceReminder } from "@/lib/whatsapp";
@@ -41,6 +43,7 @@ export async function GET(request: Request) {
 
   let created = 0;
   let whatsappSent = 0;
+  const newAlerts = new Map<string, ServiceAlert[]>();
 
   async function ensureNotification(
     customer: Customer,
@@ -69,6 +72,11 @@ export async function GET(request: Request) {
     }
     if (data && data.length > 0) {
       created++;
+      if (customer.user_id) {
+        const alerts = newAlerts.get(customer.user_id) ?? [];
+        alerts.push({ customerId: customer.id, title, body });
+        newAlerts.set(customer.user_id, alerts);
+      }
       return data[0].id as string;
     }
     return null;
@@ -179,11 +187,18 @@ export async function GET(request: Request) {
     }
   }
 
+  const pushes = await Promise.all(
+    [...newAlerts].map(([userId, alerts]) =>
+      sendPush(admin, userId, buildServicePushes(alerts))
+    )
+  );
+
   return NextResponse.json({
     ok: true,
     today,
     checked: customers.length,
     created,
     whatsappSent,
+    pushSent: pushes.reduce((a, b) => a + b, 0),
   });
 }
