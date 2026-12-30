@@ -79,9 +79,9 @@ interface DraftItem {
   rate_includes_gst: boolean;
 }
 
-function makeEmptyItem(): DraftItem {
+function makeEmptyItem(key?: string): DraftItem {
   return {
-    key: crypto.randomUUID(),
+    key: key ?? crypto.randomUUID(),
     product_id: null,
     material_no: "",
     description: "",
@@ -172,11 +172,8 @@ export function QuotationForm({
     existingQuotation?.customer_snapshot.email ?? prefillCustomer?.email ?? ""
   );
 
-  const [serviceDateFrom, setServiceDateFrom] = React.useState(
-    existingQuotation?.service_date_from ?? ""
-  );
-  const [serviceDateTo, setServiceDateTo] = React.useState(
-    existingQuotation?.service_date_to ?? ""
+  const [serviceDueDate, setServiceDueDate] = React.useState(
+    existingQuotation?.service_due_date ?? ""
   );
   const [placeOfSupply, setPlaceOfSupply] = React.useState(
     existingQuotation?.place_of_supply ??
@@ -206,7 +203,7 @@ export function QuotationForm({
         rate_includes_gst: it.rate_includes_gst,
       }));
     }
-    return [makeEmptyItem()];
+    return [makeEmptyItem("initial-item-0")];
   });
 
   // Footer
@@ -476,8 +473,7 @@ export function QuotationForm({
         },
         service_type: serviceType,
         site_id: siteId || engineSerialNo,
-        service_date_from: serviceDateFrom || null,
-        service_date_to: serviceDateTo || null,
+        service_due_date: serviceDueDate || null,
         place_of_supply: placeOfSupply || null,
         reverse_charge: reverseCharge,
         tax_mode: taxInference.taxMode,
@@ -724,24 +720,13 @@ export function QuotationForm({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label>Service Date From</Label>
-                <Input
-                  type="date"
-                  value={serviceDateFrom}
-                  onChange={(e) => setServiceDateFrom(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Service Date To</Label>
-                <Input
-                  type="date"
-                  value={serviceDateTo}
-                  min={serviceDateFrom || undefined}
-                  onChange={(e) => setServiceDateTo(e.target.value)}
-                />
-              </div>
+            <div className="space-y-1">
+              <Label>Service Due Date</Label>
+              <Input
+                type="date"
+                value={serviceDueDate}
+                onChange={(e) => setServiceDueDate(e.target.value)}
+              />
             </div>
 
             <div className="space-y-1">
@@ -1018,8 +1003,8 @@ export function QuotationForm({
                         <Input
                           data-qty-key={item.key}
                           type="number"
-                          step="0.01"
-                          min="0.01"
+                          step="1"
+                          min="1"
                           value={item.qty}
                           onKeyDown={(e) => {
                             if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;

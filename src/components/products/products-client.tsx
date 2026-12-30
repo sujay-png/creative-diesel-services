@@ -7,7 +7,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Power,
   ChevronLeft,
   ChevronRight,
   PackageOpen,
@@ -35,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { deleteProduct, toggleProductActive } from "@/actions/products";
+import { deleteProduct } from "@/actions/products";
 import { formatINR } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
@@ -104,18 +103,6 @@ export function ProductsClient({
   const [searchInput, setSearchInput] = useLiveSearch(query, (q) =>
     updateParams({ q: q || null, page: "1" }, true)
   );
-
-  const handleToggleActive = async (product: Product) => {
-    const res = await toggleProductActive(product.id, !product.is_active);
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
-    }
-    toast.success(
-      product.is_active ? "Product deactivated" : "Product activated"
-    );
-    router.refresh();
-  };
 
   const handleDelete = async () => {
     if (!deletingProduct) return;
@@ -202,7 +189,6 @@ export function ProductsClient({
                     <TableHead className="text-right">Rate</TableHead>
                     <TableHead>Incl. GST?</TableHead>
                     <TableHead>Unit</TableHead>
-                    <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -230,24 +216,8 @@ export function ProductsClient({
                         </Badge>
                       </TableCell>
                       <TableCell data-label="Unit">{p.unit || "NOS"}</TableCell>
-                      <TableCell data-label="Status">
-                        <Badge
-                          variant={p.is_active ? "default" : "secondary"}
-                        >
-                          {p.is_active ? "Active" : "Inactive"}
-                        </Badge>
-                      </TableCell>
                       <TableCell data-actions className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={p.is_active ? "Deactivate" : "Activate"}
-                            aria-label={p.is_active ? "Deactivate" : "Activate"}
-                            onClick={() => handleToggleActive(p)}
-                          >
-                            <Power className="h-4 w-4" />
-                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"

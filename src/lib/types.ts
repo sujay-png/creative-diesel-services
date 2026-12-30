@@ -107,8 +107,7 @@ export interface Quotation {
   customer_snapshot: CustomerSnapshot;
   service_type: string;
   site_id: string | null;
-  service_date_from: string | null;
-  service_date_to: string | null;
+  service_due_date: string | null;
   place_of_supply: string | null;
   reverse_charge: boolean;
   tax_mode: "intra" | "inter";

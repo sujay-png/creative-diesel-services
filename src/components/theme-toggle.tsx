@@ -29,13 +29,27 @@ export function ThemeToggle() {
     document.startViewTransition(() => flushSync(() => setTheme(next)));
   };
 
+  if (!mounted) {
+    return (
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Light or dark mode"
+        title="Light or dark mode"
+        type="button"
+      >
+        <Monitor className="h-4 w-4" />
+      </Button>
+    );
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Light or dark mode" title="Light or dark mode">
-          {mounted && theme === "dark" ? (
+          {theme === "dark" ? (
             <Moon className="h-4 w-4" />
-          ) : mounted && theme === "light" ? (
+          ) : theme === "light" ? (
             <Sun className="h-4 w-4" />
           ) : (
             <Monitor className="h-4 w-4" />

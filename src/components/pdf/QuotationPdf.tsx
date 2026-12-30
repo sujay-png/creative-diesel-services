@@ -334,6 +334,14 @@ export function QuotationPdf({
                     {formatDateDisplay(quotation.qtn_date)}
                   </Text>
                 </View>
+                {quotation.service_due_date ? (
+                  <View style={styles.kvRow}>
+                    <Text style={styles.kvLabel}>DUE DATE:</Text>
+                    <Text style={styles.kvValue}>
+                      {formatDateDisplay(quotation.service_due_date)}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
               <Text style={{ fontSize: 7.5, marginTop: 12 }}>
                 Tax is payable on reverse charge -{" "}

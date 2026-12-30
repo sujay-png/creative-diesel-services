@@ -119,7 +119,11 @@ export function CustomerFormDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto p-6">
+        <DialogContent
+          className="sm:max-w-3xl max-h-[90vh] overflow-y-auto p-6"
+          onInteractOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>
               {isEdit ? "Edit Customer" : "Add Customer"}

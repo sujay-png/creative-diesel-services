@@ -272,23 +272,6 @@ export function ProductFormDialog({
                   Rate includes GST
                 </Label>
               </div>
-
-              <div className="flex items-center gap-2">
-                <Controller
-                  control={form.control}
-                  name="is_active"
-                  render={({ field }) => (
-                    <Switch
-                      id="is_active"
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  )}
-                />
-                <Label htmlFor="is_active" className="cursor-pointer">
-                  Active
-                </Label>
-              </div>
             </div>
 
             <DialogFooter>

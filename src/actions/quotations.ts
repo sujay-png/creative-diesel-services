@@ -38,8 +38,7 @@ export async function saveQuotation(
     },
     service_type: data.service_type,
     site_id: data.site_id || data.customer_snapshot.engine_serial_no,
-    service_date_from: data.service_date_from || null,
-    service_date_to: data.service_date_to || null,
+    service_due_date: data.service_due_date || null,
     place_of_supply:
       data.place_of_supply ||
       (data.customer_snapshot.site_location
