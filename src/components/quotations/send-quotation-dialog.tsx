@@ -20,6 +20,7 @@ import {
   OFFICE_COPY,
   QUOTATION_MESSAGES,
   quotationMessage,
+  WARRANTY_TYPES,
   type WarrantyType,
 } from "@/lib/message-templates";
 import { cleanRecipients, normalizeEmail, normalizePhone } from "@/lib/recipients";
@@ -131,7 +132,7 @@ function SendForm({
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm font-medium">Message *</legend>
           <div className="grid grid-cols-2 gap-2">
-            {(Object.keys(QUOTATION_MESSAGES) as WarrantyType[]).map((key) => (
+            {WARRANTY_TYPES.map((key) => (
               <label
                 key={key}
                 className={cn(

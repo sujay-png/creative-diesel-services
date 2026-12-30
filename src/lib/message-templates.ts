@@ -1,5 +1,5 @@
 /**
- * The two quotation messages. This is the single source for the email text, the
+ * The quotation messages. This is the single source for the email text, the
  * preview in the Send dialog and the templates submitted to Meta
  * (`npm run whatsapp:templates`).
  *
@@ -7,7 +7,14 @@
  * message here, submit it again and wait for approval.
  */
 
-export type WarrantyType = "under_warranty" | "out_of_warranty";
+export const WARRANTY_TYPES = [
+  "under_warranty",
+  "under_warranty_1st",
+  "under_warranty_2nd",
+  "under_warranty_3rd",
+  "out_of_warranty",
+] as const;
+export type WarrantyType = (typeof WARRANTY_TYPES)[number];
 
 /** Always pre-filled next to the client's own number and email. */
 export const OFFICE_COPY = {
@@ -15,7 +22,7 @@ export const OFFICE_COPY = {
   email: "creativediesel@gmail.com",
 } as const;
 
-const CLOSING = `We request you to kindly send the purchase order along with the payment, which will help us provide you the best and most prompt service.
+const CLOSING = `We request you to kindly send the purchase order along with the payment, which will help us to provide you the best and most prompt service.
 
 Contact: +91 9742294148
 +91 9742294150
@@ -26,6 +33,21 @@ Akshatha
 Creative Diesel Services and Consultancy
 Mangalore - 575006`;
 
+const INTRO =
+  "Thank you very much for choosing a Mahindra Powerol make DG set. We are authorized sales dealers and service providers for Mahindra Powerol make DG sets";
+const QUERIES = "Please feel free to call 9742294148 or 9742294150 if you have any queries.";
+
+/** The under-warranty messages differ only in which labour-free service is due. */
+const underWarranty = (service: string) => `Dear {{1}},
+
+${INTRO}.
+
+Your DG set is due for ${service}. Please find attached quotation {{2}} for the parts and consumables required to carry out the warranty labour-free service. ${QUERIES}
+
+Please find the service due date in the attached quotation.
+
+${CLOSING}`;
+
 /** {{1}} is the client's name, {{2}} the quotation number. */
 export const QUOTATION_MESSAGES: Record<
   WarrantyType,
@@ -35,13 +57,25 @@ export const QUOTATION_MESSAGES: Record<
     label: "Under warranty",
     hint: "Labour free service",
     whatsappTemplate: "quotation_under_warranty",
-    body: `Dear {{1}},
-
-Thank you very much for choosing a Mahindra Powerol make DG set. We are an authorized sales dealer and service provider for Mahindra Powerol make DG sets.
-
-Your DG set is due for warranty labour-free service. Please find attached quotation {{2}} for the parts and consumables required to carry out the warranty labour-free service. Please feel free to call 9742294148 or 9742294150 if you have any queries.
-
-${CLOSING}`,
+    body: underWarranty("warranty labour-free service"),
+  },
+  under_warranty_1st: {
+    label: "Under warranty",
+    hint: "1st labour free service",
+    whatsappTemplate: "quotation_under_warranty_1st_service",
+    body: underWarranty("1st warranty labour-free service"),
+  },
+  under_warranty_2nd: {
+    label: "Under warranty",
+    hint: "2nd labour free service",
+    whatsappTemplate: "quotation_under_warranty_2nd_service",
+    body: underWarranty("2nd warranty labour-free service"),
+  },
+  under_warranty_3rd: {
+    label: "Under warranty",
+    hint: "3rd labour free service",
+    whatsappTemplate: "quotation_under_warranty_3rd_service",
+    body: underWarranty("3rd warranty labour-free service"),
   },
   out_of_warranty: {
     label: "Out of warranty",
@@ -49,9 +83,9 @@ ${CLOSING}`,
     whatsappTemplate: "quotation_out_of_warranty",
     body: `Dear {{1}},
 
-Thank you very much for choosing a Mahindra Powerol make DG set. We are an authorized sales dealer and service provider for Mahindra Powerol make DG sets for Dakshina Kannada, Udupi and Uttara Kannada districts.
+${INTRO} for Dakshina Kannada, Udupi and Uttara Kannada districts.
 
-Your DG set is due for service. Please find attached quotation {{2}} to carry out the service. Please feel free to call 9742294148 or 9742294150 if you have any queries.
+Your DG set is due for service. Please find attached quotation {{2}} to carry out the service. ${QUERIES}
 
 ${CLOSING}`,
   },

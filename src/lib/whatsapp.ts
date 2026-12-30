@@ -83,7 +83,7 @@ async function sendTemplate(
   }
 }
 
-/** Quotation PDF with the approved under- or out-of-warranty message. */
+/** Quotation PDF with the approved message for the chosen warranty type. */
 export function sendWhatsAppQuotation(opts: {
   to: string;
   warranty: WarrantyType;

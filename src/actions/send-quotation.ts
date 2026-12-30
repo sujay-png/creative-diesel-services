@@ -14,7 +14,7 @@ import {
 import { sanitizeQtnFilename } from "@/lib/storage-paths";
 import { sendWhatsAppQuotation } from "@/lib/whatsapp";
 import { sendQuotationEmail } from "@/lib/email";
-import type { WarrantyType } from "@/lib/message-templates";
+import { WARRANTY_TYPES, type WarrantyType } from "@/lib/message-templates";
 import {
   MAX_RECIPIENTS,
   cleanRecipients,
@@ -31,8 +31,8 @@ import type {
 
 const sendQuotationSchema = z.object({
   quotationId: z.string().uuid(),
-  warranty: z.enum(["under_warranty", "out_of_warranty"], {
-    error: "Choose under warranty or out of warranty",
+  warranty: z.enum(WARRANTY_TYPES, {
+    error: "Choose a message",
   }),
   phones: z.array(z.string()).max(MAX_RECIPIENTS, `At most ${MAX_RECIPIENTS} numbers`),
   emails: z.array(z.string()).max(MAX_RECIPIENTS, `At most ${MAX_RECIPIENTS} emails`),

@@ -37,6 +37,18 @@ describe("message templates fit Meta's rules", () => {
   });
 });
 
+describe("under-warranty messages", () => {
+  it("name the right labour-free service and nothing else differs", () => {
+    const base = QUOTATION_MESSAGES.under_warranty.body;
+    for (const n of ["1st", "2nd", "3rd"] as const) {
+      expect(QUOTATION_MESSAGES[`under_warranty_${n}`].body).toBe(
+        base.replace("due for warranty", `due for ${n} warranty`)
+      );
+    }
+    expect(new Set(Object.values(QUOTATION_MESSAGES).map((m) => m.whatsappTemplate)).size).toBe(5);
+  });
+});
+
 describe("greeting", () => {
   it("uses the client's name, with a fallback", () => {
     expect(quotationMessage("out_of_warranty", "A $& Co", "Q1")).toMatch(/^Dear A \$& Co,\n/);
