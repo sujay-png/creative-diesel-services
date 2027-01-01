@@ -123,7 +123,7 @@ export function CustomerViewDialog({
                 <span className="text-xs text-muted-foreground">
                   Contact Number / Email
                 </span>
-                <p>
+                <p className="break-words">
                   {customer.contact_number || "—"}
                   {customer.email ? ` · ${customer.email}` : ""}
                 </p>

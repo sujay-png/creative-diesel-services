@@ -17,6 +17,11 @@ export function normalizeEmail(input: string): string | null {
   return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ? email : null;
 }
 
+/** A customer's emails are saved together, separated by commas. */
+export function splitEmails(value: string | null | undefined): string[] {
+  return (value ?? "").split(/[,;\n]+/).map((v) => v.trim()).filter(Boolean);
+}
+
 /** Clean list without repeats, plus whatever couldn't be read. */
 export function cleanRecipients(
   values: (string | null | undefined)[],

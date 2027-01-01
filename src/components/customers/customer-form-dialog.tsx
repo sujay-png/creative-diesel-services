@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { EmailsInput } from "@/components/emails-input";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   customerSchema,
@@ -234,12 +235,17 @@ export function CustomerFormDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter email"
-                  {...form.register("email")}
+                <Label htmlFor="email">Email (one or more)</Label>
+                <Controller
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <EmailsInput
+                      id="email"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                    />
+                  )}
                 />
                 {form.formState.errors.email && (
                   <p className="text-xs text-destructive">

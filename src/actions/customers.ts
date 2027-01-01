@@ -7,6 +7,7 @@ import {
   type CustomerFormValues,
 } from "@/lib/validators/customer";
 import { normalizeIndianPhone } from "@/lib/phone";
+import { cleanRecipients, normalizeEmail, splitEmails } from "@/lib/recipients";
 import type {
   ActionResult,
   Customer,
@@ -26,7 +27,7 @@ function toDbPayload(data: CustomerFormValues) {
     contact_number: data.contact_number
       ? normalizeIndianPhone(data.contact_number)
       : null,
-    email: data.email || null,
+    email: cleanRecipients(splitEmails(data.email), normalizeEmail).valid.join(", ") || null,
     gstin: data.gstin ? data.gstin.toUpperCase() : null,
     commissioning_date: data.commissioning_date || null,
     next_service_date: data.next_service_date || null,

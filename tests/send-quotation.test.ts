@@ -1,22 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OFFICE_COPY, QUOTATION_MESSAGES, quotationMessage } from "../src/lib/message-templates";
-import { cleanRecipients, normalizeEmail, normalizePhone } from "../src/lib/recipients";
+import { OFFICE_COPY, QUOTATION_MESSAGES, quotationMessage, WARRANTY_TYPES } from "../src/lib/message-templates";
+import { cleanRecipients, normalizeEmail, normalizePhone, splitEmails } from "../src/lib/recipients";
+import { customerSchema } from "../src/lib/validators/customer";
 
 vi.mock("server-only", () => ({}));
 const { sendWhatsAppQuotation } = await import("../src/lib/whatsapp");
 
 describe("recipients", () => {
   it("pre-fills client and office without repeats", () => {
-    expect(cleanRecipients(["98765 43210", OFFICE_COPY.phone], normalizePhone).valid).toEqual([
+    expect(cleanRecipients(["98765 43210", ...OFFICE_COPY.phones], normalizePhone).valid).toEqual([
       "+919876543210",
+      "+919742294148",
       "+919742294150",
     ]);
-    expect(cleanRecipients(["09742294150", null, OFFICE_COPY.phone], normalizePhone).valid).toEqual([
+    expect(cleanRecipients(["09742294150", null, ...OFFICE_COPY.phones], normalizePhone).valid).toEqual([
       "+919742294150",
+      "+919742294148",
     ]);
     expect(cleanRecipients(["CreativeDiesel@Gmail.com", OFFICE_COPY.email], normalizeEmail).valid).toEqual([
       "creativediesel@gmail.com",
     ]);
+  });
+  it("keeps several emails for one customer", () => {
+    expect(splitEmails("a@x.com, b@y.com;c@z.com")).toEqual(["a@x.com", "b@y.com", "c@z.com"]);
+    expect(splitEmails(null)).toEqual([]);
+    const valid = (email: string | null) =>
+      customerSchema.safeParse({ name: "A", customer_type: "company", engine_serial_no: "E1", email }).success;
+    expect([null, "", "a@x.com", "a@x.com, b@y.com"].map(valid)).toEqual([true, true, true, true]);
+    expect(valid("a@x.com, wrong")).toBe(false);
   });
   it("reports what it can't read", () => {
     expect(cleanRecipients(["12345", "+971501234567"], normalizePhone)).toEqual({
@@ -50,9 +61,11 @@ describe("under-warranty messages", () => {
 });
 
 describe("greeting", () => {
-  it("uses the client's name, with a fallback", () => {
-    expect(quotationMessage("out_of_warranty", "A $& Co", "Q1")).toMatch(/^Dear A \$& Co,\n/);
-    expect(quotationMessage("under_warranty", " ", "Q1")).toMatch(/^Dear Sir\/Madam,/);
+  it.each(WARRANTY_TYPES)("is Dear Sir/Madam, with the quotation number: %s", (type) => {
+    const text = quotationMessage(type, "CDSC:005/26-27");
+    expect(text).toMatch(/^Dear Sir\/Madam,\n/);
+    expect(text).toContain("attached quotation CDSC:005/26-27");
+    expect(text).not.toContain("{{");
   });
 });
 
@@ -71,7 +84,7 @@ describe("sendWhatsAppQuotation", () => {
     vi.restoreAllMocks();
   });
   const send = (to: string) =>
-    sendWhatsAppQuotation({ to, warranty: "under_warranty", customerName: "  Ravi\n Traders ", qtnNo: "CDSC:005/26-27", documentUrl: "https://x/q.pdf", filename: "q.pdf" });
+    sendWhatsAppQuotation({ to, warranty: "under_warranty", qtnNo: "CDSC:005/26-27", documentUrl: "https://x/q.pdf", filename: "q.pdf" });
 
   it("adds the country code and uses the chosen template with the PDF", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ messages: [{ id: "m1" }] })));
@@ -81,7 +94,7 @@ describe("sendWhatsAppQuotation", () => {
     expect(body.template.name).toBe("quotation_under_warranty");
     expect(body.template.components).toHaveLength(2);
     expect(body.template.components[1].parameters).toEqual([
-      { type: "text", text: "Ravi Traders" },
+      { type: "text", text: "Sir/Madam" },
       { type: "text", text: "CDSC:005/26-27" },
     ]);
     expect(body.template.components[0].parameters[0].document).toEqual({ link: "https://x/q.pdf", filename: "q.pdf" });

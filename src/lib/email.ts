@@ -16,7 +16,6 @@ export async function sendQuotationEmail(opts: {
   to: string;
   replyTo?: string | null;
   warranty: WarrantyType;
-  customerName: string;
   qtnNo: string;
   filename: string;
   pdfBuffer: Buffer;
@@ -28,7 +27,7 @@ export async function sendQuotationEmail(opts: {
     return { ok: false, notConfigured: true, error: "Email not configured" };
   }
 
-  const text = quotationMessage(opts.warranty, opts.customerName, opts.qtnNo);
+  const text = quotationMessage(opts.warranty, opts.qtnNo);
   try {
     const resend = new Resend(apiKey);
     const { data, error } = await resend.emails.send({

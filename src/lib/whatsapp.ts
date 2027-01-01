@@ -2,7 +2,7 @@ import "server-only";
 import {
   QUOTATION_MESSAGES,
   SERVICE_REMINDER,
-  greetingName,
+  GREETING,
   type WarrantyType,
 } from "@/lib/message-templates";
 import { normalizePhone } from "@/lib/recipients";
@@ -87,7 +87,6 @@ async function sendTemplate(
 export function sendWhatsAppQuotation(opts: {
   to: string;
   warranty: WarrantyType;
-  customerName: string;
   qtnNo: string;
   documentUrl: string;
   filename: string;
@@ -104,7 +103,7 @@ export function sendWhatsAppQuotation(opts: {
     },
     {
       type: "body",
-      parameters: [greetingName(opts.customerName), opts.qtnNo].map((text) => ({
+      parameters: [GREETING, opts.qtnNo].map((text) => ({
         type: "text",
         text,
       })),

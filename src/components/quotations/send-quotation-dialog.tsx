@@ -23,7 +23,7 @@ import {
   WARRANTY_TYPES,
   type WarrantyType,
 } from "@/lib/message-templates";
-import { cleanRecipients, normalizeEmail, normalizePhone } from "@/lib/recipients";
+import { cleanRecipients, normalizeEmail, normalizePhone, splitEmails } from "@/lib/recipients";
 import { cn } from "@/lib/utils";
 import type { Quotation } from "@/lib/types";
 
@@ -65,10 +65,10 @@ function SendForm({
   const [useWhatsApp, setUseWhatsApp] = React.useState(true);
   const [useEmail, setUseEmail] = React.useState(true);
   const [phones, setPhones] = React.useState(
-    () => cleanRecipients([client.contact_number, OFFICE_COPY.phone], normalizePhone).valid
+    () => cleanRecipients([client.contact_number, ...OFFICE_COPY.phones], normalizePhone).valid
   );
   const [emails, setEmails] = React.useState(
-    () => cleanRecipients([client.email, OFFICE_COPY.email], normalizeEmail).valid
+    () => cleanRecipients([...splitEmails(client.email), OFFICE_COPY.email], normalizeEmail).valid
   );
   const [phoneDraft, setPhoneDraft] = React.useState("");
   const [emailDraft, setEmailDraft] = React.useState("");
@@ -76,7 +76,7 @@ function SendForm({
   const [sending, setSending] = React.useState(false);
 
   const hasClientPhone = Boolean(normalizePhone(client.contact_number ?? ""));
-  const hasClientEmail = Boolean(normalizeEmail(client.email ?? ""));
+  const hasClientEmail = splitEmails(client.email).some(normalizeEmail);
   const total =
     (useWhatsApp ? phones.length + (normalizePhone(phoneDraft) ? 1 : 0) : 0) +
     (useEmail ? emails.length + (normalizeEmail(emailDraft) ? 1 : 0) : 0);
@@ -157,7 +157,7 @@ function SendForm({
           </div>
           {warranty && (
             <p className="max-h-36 overflow-y-auto whitespace-pre-line rounded-lg border bg-muted/50 p-3 text-xs text-muted-foreground">
-              {quotationMessage(warranty, client.name, quotation.qtn_no)}
+              {quotationMessage(warranty, quotation.qtn_no)}
             </p>
           )}
         </fieldset>

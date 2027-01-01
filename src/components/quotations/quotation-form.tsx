@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { EmailsInput } from "@/components/emails-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -822,16 +823,16 @@ export function QuotationForm({
           </div>
           <div className="space-y-1">
             <Label>Contact Phone / Email</Label>
-            <div className="flex gap-2">
+            <div className="space-y-2">
               <Input
                 placeholder="Phone"
                 value={contactNumber}
                 onChange={(e) => setContactNumber(e.target.value)}
               />
-              <Input
-                placeholder="Email"
+              <EmailsInput
+                id="contact-email"
                 value={contactEmail}
-                onChange={(e) => setContactEmail(e.target.value)}
+                onChange={setContactEmail}
               />
             </div>
           </div>

@@ -121,7 +121,6 @@ export async function sendQuotationAction(
           ? await sendWhatsAppQuotation({
               to,
               warranty,
-              customerName: quotation.customer_snapshot.name,
               qtnNo: quotation.qtn_no,
               documentUrl: signedUrl,
               filename,
@@ -138,7 +137,6 @@ export async function sendQuotationAction(
         to,
         replyTo: settings.email,
         warranty,
-        customerName: quotation.customer_snapshot.name,
         qtnNo: quotation.qtn_no,
         filename,
         pdfBuffer: buffer,

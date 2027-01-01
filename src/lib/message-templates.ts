@@ -18,7 +18,7 @@ export type WarrantyType = (typeof WARRANTY_TYPES)[number];
 
 /** Always pre-filled next to the client's own number and email. */
 export const OFFICE_COPY = {
-  phone: "+919742294150",
+  phones: ["+919742294148", "+919742294150"],
   email: "creativediesel@gmail.com",
 } as const;
 
@@ -48,7 +48,7 @@ Please find the service due date in the attached quotation.
 
 ${CLOSING}`;
 
-/** {{1}} is the client's name, {{2}} the quotation number. */
+/** {{1}} is the greeting (always GREETING), {{2}} the quotation number. */
 export const QUOTATION_MESSAGES: Record<
   WarrantyType,
   { label: string; hint: string; whatsappTemplate: string; body: string }
@@ -94,19 +94,13 @@ ${CLOSING}`,
 /** Sample values for {{1}} and {{2}} in Meta's review. */
 export const QUOTATION_EXAMPLE = ["Ravi Traders", "CDSC:001/26-27"] as const;
 
-/** The client's name on one line, as Meta requires for template values. */
-export function greetingName(customerName: string | null | undefined): string {
-  return (customerName ?? "").replace(/\s+/g, " ").trim().slice(0, 60).trim() || "Sir/Madam";
-}
+/** Fills {{1}}, so changing it needs no new approval from Meta. */
+export const GREETING = "Sir/Madam";
 
 /** The full message as the client reads it. */
-export function quotationMessage(
-  warranty: WarrantyType,
-  customerName: string | null | undefined,
-  qtnNo: string
-): string {
+export function quotationMessage(warranty: WarrantyType, qtnNo: string): string {
   return QUOTATION_MESSAGES[warranty].body
-    .replace("{{1}}", () => greetingName(customerName))
+    .replace("{{1}}", GREETING)
     .replace("{{2}}", () => qtnNo);
 }
 
